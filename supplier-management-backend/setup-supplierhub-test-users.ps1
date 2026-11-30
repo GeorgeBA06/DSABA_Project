@@ -3,7 +3,7 @@
 # application's REST API to create or update two role-specific test accounts.
 # Do not run against a production database.
 param(
-    [string]$ApiUrl = "http://localhost:8081",
+    [string]$ApiUrl = "http://localhost:8082",
     [string]$PostgresContainer = "supplier-management-backend-postgres-1"
 )
 

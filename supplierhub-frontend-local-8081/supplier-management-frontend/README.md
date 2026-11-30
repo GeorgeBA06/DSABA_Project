@@ -55,7 +55,7 @@ npm run test:http-client    # Клиент: JWT, refresh, 401/403, конкур�
 ```bash
 SMOKE_ADMIN_LOGIN=admin \
 SMOKE_ADMIN_PASSWORD='<пароль_из_настроек_backend>' \
-SMOKE_API_BASE=http://localhost:8081/api/v1 \
+SMOKE_API_BASE=http://localhost:8082/api/v1 \
 node tools/live-smoke.mjs
 ```
 

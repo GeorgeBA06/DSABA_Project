@@ -51,10 +51,10 @@ mvn spring-boot:run
 
 Первый запуск с пустой БД требует `BOOTSTRAP_ADMIN_LOGIN` и `BOOTSTRAP_ADMIN_PASSWORD`; без них загрузка не завершится. Создание администратора выполняется единожды, если нет пользователей. После первого запуска bootstrap-переменные можно убрать из окружения. **Нет публичной регистрации**: остальные учётные записи создаёт администратор через REST.
 
-Проверка работоспособности: `GET http://localhost:8080/actuator/health`. Для получения access-токена выполните:
+Проверка работоспособности: `GET http://localhost:8081/actuator/health`. Для получения access-токена выполните:
 
 ```bash
-curl -s -X POST http://localhost:8080/api/v1/auth/login \
+curl -s -X POST http://localhost:8081/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"login":"admin","password":"ВАШ_РЕАЛЬНЫЙ_ПАРОЛЬ"}'
 ```

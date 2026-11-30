@@ -2,7 +2,7 @@ spring:
   application:
     name: supplier-management
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/supplier_management}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/supplier_management}
     username: ${DB_USER:supplier}
     password: ${DB_PASSWORD:supplier_local}
   flyway:
@@ -28,7 +28,7 @@ server:
   error:
     include-message: never
     include-stacktrace: never
-  port: ${PORT:8080}
+  port: ${PORT:8082}
 management:
   endpoints:
     web:
