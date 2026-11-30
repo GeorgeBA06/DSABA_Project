@@ -12,12 +12,12 @@ from datetime import datetime, timedelta
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api", default="http://127.0.0.1:8081/api/v1")
+    parser.add_argument("--api", default="http://127.0.0.1:8082/api/v1")
     parser.add_argument("--admin-login", default="admin")
     parser.add_argument(
         "--batch", default=uuid.uuid4().hex[:8], help="Unique dataset label"
@@ -30,7 +30,10 @@ def main():
     base = args.api.rstrip("/")
     if urlsplit(base).scheme not in ("http", "https"):
         parser.error("--api must be an HTTP(S) URL")
-    today = datetime.now(ZoneInfo("Europe/Minsk")).date()
+    try:
+        today = datetime.now(ZoneInfo("Europe/Minsk")).date()
+    except ZoneInfoNotFoundError:
+        parser.error("Установите часовые пояса: py -3 -m pip install tzdata")
     admin_password = os.environ.get("DEMO_ADMIN_PASSWORD") or getpass.getpass(
         "Пароль администратора: "
     )
@@ -76,6 +79,17 @@ def main():
         "/auth/login",
         {"login": args.admin_login, "password": admin_password},
     )["accessToken"]
+    contract_request = Request(
+        base.removesuffix("/api/v1") + "/openapi.json",
+        headers={"Authorization": "Bearer " + tokens["admin"]},
+    )
+    with http.open(contract_request, timeout=30) as response:
+        available = json.load(response)["paths"]
+    if "/api/v1/analytics/portfolio" not in available:
+        raise RuntimeError(
+            "Сначала обновите и перезапустите backend с дашбордами аналитики."
+        )
+
     logins = {role: f"demo.{role}.{args.batch}" for role in ("specialist", "manager")}
     page = 0
     while True:
@@ -109,6 +123,8 @@ def main():
             "/auth/login",
             {"login": logins[role], "password": demo_password},
         )["accessToken"]
+
+    call("manager", "GET", "/analytics/portfolio")
 
     def day(offset=0):
         return (today + timedelta(days=offset)).isoformat()
@@ -202,7 +218,7 @@ def main():
 
     contracts = {sup["id"]: contract(sup) for sup in (reliable, problem)}
 
-    def order(sup, number, state="APPROVED"):
+    def order(sup, number, state="APPROVED", due=0):
         result = create(
             "/orders",
             {
@@ -214,7 +230,7 @@ def main():
                         "productId": products[0]["id"],
                         "quantity": 10,
                         "unitPrice": 650,
-                        "dueOn": day(),
+                        "dueOn": day(due),
                     }
                 ],
             },
@@ -353,8 +369,272 @@ def main():
             raise RuntimeError(
                 f"Ожидался рейтинг {expected}, получен {rating['state']}"
             )
+
+    print("Создаются расширенные сценарии аналитики…", flush=True)
+    manifest = {
+        "batch": args.batch,
+        "businessDate": day(),
+        "logins": logins,
+        "suppliers": [],
+        "scenarios": {},
+    }
+
+    def calculate(sup, scope="OVERALL", category_id=None):
+        payload = {"supplierId": sup["id"], "scope": scope}
+        if category_id:
+            payload["categoryId"] = category_id
+        return create("/ratings/calculate", payload, "manager")
+
+    def expert(sup, score=100, pending=False):
+        result = create(
+            "/ratings/expert-assessments",
+            {
+                "supplierId": sup["id"],
+                "periodStart": day(-29),
+                "periodEnd": day(),
+                "applicableFrom": day(),
+                "applicableTo": day(29),
+                "score": score,
+                "justification": "Демонстрационная оценка качества взаимодействия",
+            },
+        )
+        path = f"/ratings/expert-assessments/{result['id']}"
+        create(path + "/submit", None)
+        if not pending:
+            approve(path)
+        return result
+
+    for name, accepted_qty, expert_score, expected_band, due in (
+        ("Стабильный партнёр", 7, 100, "ACCEPTABLE", 0),
+        ("Поставщик с отклонениями", 3, 100, "ATTENTION", 0),
+        ("Критический поставщик", 0, 0, "LOW", -5),
+    ):
+        sup = supplier(name)
+        contracts[sup["id"]] = contract(sup)
+        first_snapshot = calculate(sup)
+        expert(sup, expert_score)
+        orders_created = []
+        for index in range(3):
+            result, version = order(sup, f"{expected_band}-{index + 1}", due=due)
+            deliver(result, version, 10, accepted_qty)
+            orders_created.append(result["id"])
+        rating = calculate(sup)
+        if rating["state"] != "PUBLISHED" or rating["band"] != expected_band:
+            raise RuntimeError(
+                f"Неверный демонстрационный рейтинг {name}: {rating['state']} / {rating['band']}"
+            )
+        category_rating = calculate(sup, "CATEGORY", category["id"])
+        manifest["suppliers"].append(
+            {
+                "id": sup["id"],
+                "name": sup["name"],
+                "band": expected_band,
+                "ratingId": rating["id"],
+                "score": rating["totalScore"],
+                "categoryRatingId": category_rating["id"],
+                "orders": orders_created,
+                "initialSnapshotId": first_snapshot["id"],
+            }
+        )
+
+    # Two published snapshots plus a category snapshot for history and comparison.
+    calculate(reliable)
+    category_rating = calculate(reliable, "CATEGORY", category["id"])
+    manifest["suppliers"].append(
+        {
+            "id": reliable["id"],
+            "name": reliable["name"],
+            "band": "HIGH",
+            "categoryRatingId": category_rating["id"],
+        }
+    )
+    manifest["suppliers"].append(
+        {"id": problem["id"], "name": problem["name"], "state": "PRELIMINARY"}
+    )
+    manifest["suppliers"].append(
+        {"id": candidate["id"], "name": candidate["name"], "state": "INSUFFICIENT_DATA"}
+    )
+
+    missing = supplier("Без сохранённой оценки", False)
+    manifest["suppliers"].append(
+        {"id": missing["id"], "name": missing["name"], "state": "MISSING"}
+    )
+    # Enough rows for a second page; include all cooperation states.
+    for index in range(7):
+        extra = supplier(f"Резервный партнёр {index + 1}", False)
+        if index < 2:
+            request = create(
+                f"/suppliers/{extra['id']}/status-requests",
+                {
+                    "status": "TERMINATED",
+                    "reason": "Завершение знакомства с контрагентом",
+                },
+            )
+            approve(f"/suppliers/status-requests/{request['id']}")
+    suspended = supplier("Приостановленное сотрудничество")
+    request = create(
+        f"/suppliers/{suspended['id']}/status-requests",
+        {
+            "status": "SUSPENDED",
+            "reason": "Проверка качества поставок",
+        },
+    )
+    approve(f"/suppliers/status-requests/{request['id']}")
+
+    # Preserve a published result followed by a latest preliminary one.
+    history_supplier = supplier("История с предварительным результатом")
+    contracts[history_supplier["id"]] = contract(history_supplier)
+    expert(history_supplier)
+    for index in range(3):
+        result, version = order(history_supplier, f"ИСТОРИЯ-{index + 1}")
+        deliver(result, version, 10, 10)
+    published = calculate(history_supplier)
+    result, version = order(history_supplier, "ИСТОРИЯ-НЕПРОВЕРЕНО", due=-2)
+    segment = call("specialist", "GET", f"/orders/versions/{version['id']}/lines")[0]
+    delivery = create(
+        f"/fulfillment/orders/{result['id']}/deliveries",
+        {
+            "arrivedOn": day(),
+            "externalNumber": result["number"],
+            "items": [{"segmentId": segment["id"], "quantity": 5}],
+        },
+    )
+    create(f"/fulfillment/deliveries/{delivery['id']}/confirm", None)
+    latest = calculate(history_supplier)
+    if published["state"] != "PUBLISHED" or latest["state"] != "PRELIMINARY":
+        raise RuntimeError("История должна завершаться предварительным результатом")
+    manifest["scenarios"]["history"] = {
+        "supplierId": history_supplier["id"],
+        "publishedId": published["id"],
+        "latestId": latest["id"],
+        "uninspectedDeliveryId": delivery["id"],
+    }
+
+    # Pending decisions across the supported workflows.
+    pending_contract = create(
+        "/contracts",
+        {
+            "supplierId": reliable["id"],
+            "terms": {
+                "number": f"ОЖИД-{args.batch}",
+                "validFrom": day(-1),
+                "validTo": day(90),
+                "terms": "Ожидает независимого согласования",
+            },
+        },
+    )
+    cv = call("specialist", "GET", f"/contracts/{pending_contract['id']}/versions")[0]
+    create(f"/contracts/versions/{cv['id']}/submit", None)
+    pending_expert = expert(problem, pending=True)
+    pending_return = create(
+        f"/fulfillment/orders/{result['id']}/deliveries",
+        {
+            "arrivedOn": day(),
+            "externalNumber": f"ВОЗВРАТ-{args.batch}",
+            "items": [{"segmentId": segment["id"], "quantity": 2}],
+        },
+    )
+    create(f"/fulfillment/deliveries/{pending_return['id']}/confirm", None)
+    dl = call(
+        "specialist", "GET", f"/fulfillment/deliveries/{pending_return['id']}/lines"
+    )[0]
+    inspection = create(
+        f"/fulfillment/deliveries/{pending_return['id']}/acceptances",
+        {
+            "inspectedOn": day(),
+            "items": [
+                {
+                    "deliveryLineId": dl["id"],
+                    "accepted": 2,
+                    "qualityRejected": 0,
+                    "otherRejected": 0,
+                }
+            ],
+        },
+    )
+    create(f"/fulfillment/acceptances/{inspection['id']}/confirm", None)
+    al = call(
+        "specialist", "GET", f"/fulfillment/acceptances/{inspection['id']}/lines"
+    )[0]
+    pending_ret = create(
+        f"/fulfillment/orders/{result['id']}/returns",
+        {
+            "returnedOn": day(),
+            "reason": "Ожидает решения руководителя",
+            "items": [
+                {
+                    "acceptanceLineId": al["id"],
+                    "quantity": 1,
+                    "defectDescription": "Скрытый дефект",
+                }
+            ],
+        },
+    )
+    create(f"/fulfillment/returns/{pending_ret['id']}/submit", None)
+    correction = create(
+        f"/fulfillment/deliveries/{delivery['id']}/correction",
+        {
+            "arrivedOn": day(),
+            "reason": "Проверить исправление количества",
+            "items": [{"approvedSegmentId": segment["id"], "quantity": 4}],
+        },
+    )
+    create(f"/fulfillment/corrections/{correction['id']}/submit", None)
+
+    # A supplier-requested extension keeps the old rating deadline.
+    result, version = order(problem, "ПЕРЕНОС", due=-3)
+    segment = call("specialist", "GET", f"/orders/versions/{version['id']}/lines")[0]
+    revision = create(
+        f"/orders/{result['id']}/reschedule",
+        {
+            "segmentKey": segment["segmentKey"],
+            "newDueOn": day(7),
+            "reason": "Перенос по инициативе поставщика",
+        },
+    )
+    path = f"/orders/versions/{revision['id']}"
+    create(path + "/submit", None)
+    approve(path)
+    manifest["scenarios"]["rescheduledOrderId"] = result["id"]
+    manifest["scenarios"]["pendingCorrectionId"] = correction["id"]
+    manifest["scenarios"]["pendingReturnId"] = pending_ret["id"]
+    manifest["scenarios"]["pendingExpertId"] = pending_expert["id"]
+    manifest["categoryId"] = category["id"]
+    own_request = create(
+        f"/suppliers/{missing['id']}/status-requests",
+        {
+            "status": "ACTIVE",
+            "reason": "Заявка руководителя для проверки запрета самосогласования",
+        },
+        "manager",
+    )
+    manifest["scenarios"]["managerOwnRequestId"] = own_request["id"]
+
+    # These checks also verify that the running backend includes the analytics MVP.
+    portfolio = call("manager", "GET", "/analytics/portfolio")
+    demo_rows = [row for row in portfolio if f"[DEMO {args.batch}]" in row["name"]]
+    if len(demo_rows) <= 12:
+        raise RuntimeError("Для проверки пагинации нужно больше 12 поставщиков")
+    if not any(row["state"] is None for row in demo_rows):
+        raise RuntimeError("Нет поставщика без расчёта")
+    published_bands = {row["band"] for row in demo_rows if row["state"] == "PUBLISHED"}
+    if published_bands != {"HIGH", "ACCEPTABLE", "ATTENTION", "LOW"}:
+        raise RuntimeError("В портфеле отсутствует одна из четырёх групп рейтинга")
+    summary = call("manager", "GET", "/analytics/operations")
+    if summary["overdue"] < 1 or summary["uninspected"] < 1:
+        raise RuntimeError("Не заполнены просрочки или непроверенные поступления")
+    if not {
+        "ORDER",
+        "CONTRACT",
+        "STATUS_REQUEST",
+        "ASSESSMENT",
+        "RETURN",
+        "CORRECTION",
+    } <= set(summary["pendingTypes"]):
+        raise RuntimeError("Не заполнена очередь согласований")
+    print(json.dumps(manifest, ensure_ascii=False, indent=2))
     print(
-        "Готово: 3 поставщика, 3 товара, 2 договора, 7 заказов, 4 поступления и приёмки, возврат, претензия, взаимодействия и 3 рейтинга."
+        "Готово: расширенный E2E-набор, все группы рейтинга, история, категории, просрочки и очередь согласований."
     )
     for role, login in logins.items():
         print(f"{role}: {login}")

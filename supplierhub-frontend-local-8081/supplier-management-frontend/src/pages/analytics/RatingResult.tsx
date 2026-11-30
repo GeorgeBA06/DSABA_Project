@@ -1,0 +1,420 @@
+import { useRef } from 'react';
+import { useAuth } from '../../core/auth';
+import { formatDate, formatDecimal, label } from '../../core/navigation';
+import { Empty, PageHeading, Pager, SecondaryButton } from '../../ui/Shared';
+import {
+  AppLink,
+  BackLink,
+  criteria,
+  currentUrl,
+  dateTime,
+  profileUrl,
+  publishedScore,
+  ReadState,
+  ResultBadges,
+  scoreText,
+  url,
+  useFilters,
+  useRead,
+  type Go,
+  type Rating,
+} from './shared';
+
+type Segment = {
+  orderId: string;
+  orderNumber: string;
+  segmentKey: string;
+  product: string;
+  category: string;
+  unit: string;
+  ratingDueOn: string;
+  input: {
+    id: string;
+    orderedQty: number;
+    deliveredOnTimeQty: number;
+    fulfilledQty: number;
+    qualityCheckedQty: number;
+    qualityGoodQty: number;
+    timelinessScore: number | null;
+    completenessScore: number | null;
+    qualityScore: number | null;
+    selectionReason: string;
+    sourceCutoffAt: string;
+  };
+};
+export type Explanation = {
+  rating: Rating;
+  supplierName: string;
+  categoryName: string | null;
+  rules: Record<string, unknown>;
+  reasons: Record<string, string>;
+  expert: {
+    id: string;
+    score: number;
+    justification: string;
+    periodStart: string;
+    periodEnd: string;
+    applicableFrom: string;
+    applicableTo: string;
+    approvedAt: string;
+    approvedById: string;
+  } | null;
+  segments: Segment[];
+};
+
+export function weight(rules: Explanation['rules'] | undefined, key: string) {
+  const value = rules?.[key];
+  return typeof value === 'number' ? value : null;
+}
+
+export function RatingContext({ rating, category }: { rating: Rating; category?: string | null }) {
+  return (
+    <dl className="analytics-context">
+      <div>
+        <dt>Расчёт сохранён</dt>
+        <dd>{dateTime(rating.createdAt)}</dd>
+      </div>
+      <div>
+        <dt>Период</dt>
+        <dd>
+          {formatDate(rating.periodStart)} – {formatDate(rating.periodEnd)}
+        </dd>
+      </div>
+      <div>
+        <dt>Охват</dt>
+        <dd>{rating.scope === 'OVERALL' ? 'Общий' : (category ?? 'По категории')}</dd>
+      </div>
+      <div>
+        <dt>Методика</dt>
+        <dd>{rating.methodVersion}</dd>
+      </div>
+      <div>
+        <dt>Заказы / сегменты</dt>
+        <dd>
+          {rating.orderCount} / {rating.lineCount}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+export function Reasons({ reasons }: { reasons: Explanation['reasons'] }) {
+  const messages = Object.entries(reasons);
+  return (
+    <section className="analytics-notice">
+      <h3>Почему рейтинг не опубликован</h3>
+      {messages.length ? (
+        <ul>
+          {messages.map(([key, reason]) => (
+            <li key={key}>{reason}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>Для этого снимка причины отсутствуют.</p>
+      )}
+    </section>
+  );
+}
+
+const inputScore = { K1: 'timelinessScore', K2: 'completenessScore', K3: 'qualityScore' } as const;
+const selectionLabels: Record<string, string> = {
+  DUE_IN_PERIOD: 'Срок в периоде',
+  OPEN_AT_PERIOD_START: 'Открыто на начало периода',
+};
+
+export function RatingResult({ id, go }: { id: string; go: Go }) {
+  const { can } = useAuth();
+  const { params, update } = useFilters();
+  const detail = useRef<HTMLElement>(null);
+  const read = useRead<Explanation>('/analytics/ratings/' + id);
+  const mode = criteria.some((c) => c.code === params.get('criterion'))
+    ? params.get('criterion')!
+    : 'ALL';
+  const filter = params.get('segments') ?? 'all';
+  function select(code: string) {
+    update({ criterion: code, page: null, segments: null });
+    detail.current?.focus();
+    detail.current?.scrollIntoView({ block: 'start' });
+  }
+  if (!read.data)
+    return (
+      <>
+        <BackLink go={go} fallback="/ratings" />
+        <PageHeading title="Результат рейтинга" />
+        <ReadState read={read} />
+      </>
+    );
+  const { rating, supplierName, categoryName, expert, rules, reasons, segments } = read.data;
+  const score = publishedScore(rating);
+  const items = criteria.map((c) => {
+    const value = rating[c.score];
+    const fraction = weight(rules, c.weight);
+    const contribution = value == null || fraction == null ? null : value * fraction;
+    const gap =
+      contribution == null || fraction == null ? null : Math.max(0, 100 * fraction - contribution);
+    return { ...c, value, fraction, contribution, gap };
+  });
+  const loss = [...items].sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1))[0];
+  const field = inputScore[mode as keyof typeof inputScore];
+  const rows = field
+    ? segments
+        .filter(({ input }) =>
+          filter === 'missing'
+            ? input[field] == null
+            : filter === 'reduced'
+              ? input[field] != null && input[field] < 100
+              : true,
+        )
+        .sort((a, b) => (a.input[field] ?? Infinity) - (b.input[field] ?? Infinity))
+    : segments;
+  const pages = Math.ceil(rows.length / 15);
+  const page = Math.min(
+    Math.max(0, parseInt(params.get('page') ?? '0', 10) || 0),
+    Math.max(0, pages - 1),
+  );
+  const renderK1 = (row: Segment) => (
+    <td>
+      {formatDecimal(row.input.deliveredOnTimeQty, 3)} {row.unit} ·{' '}
+      {scoreText(row.input.timelinessScore)}
+    </td>
+  );
+  const renderK2 = (row: Segment) => (
+    <td>
+      {formatDecimal(row.input.fulfilledQty, 3)} {row.unit} ·{' '}
+      {scoreText(row.input.completenessScore)}
+    </td>
+  );
+  const renderK3 = (row: Segment) => (
+    <td>
+      {formatDecimal(row.input.qualityGoodQty, 3)} / {formatDecimal(row.input.qualityCheckedQty, 3)}{' '}
+      {row.unit} · {scoreText(row.input.qualityScore)}
+    </td>
+  );
+  return (
+    <>
+      <BackLink go={go} fallback="/ratings" />
+      <PageHeading
+        title={supplierName}
+        subtitle="Сохранённый результат рейтинга"
+        action={
+          <div className="row wrap">
+            <AppLink go={go} to={profileUrl(rating.supplierId)}>
+              К поставщику
+            </AppLink>
+            {can('PROCUREMENT_MANAGER') && (
+              <AppLink
+                go={go}
+                to={url('/operation/rating-calculate', {
+                  supplier: rating.supplierId,
+                  category: rating.categoryId,
+                })}
+              >
+                Рассчитать рейтинг
+              </AppLink>
+            )}
+            <SecondaryButton onClick={read.retry}>Обновить</SecondaryButton>
+          </div>
+        }
+      />
+      <section className="card analytics-panel">
+        <div className="analytics-score">
+          <strong>{scoreText(score)}</strong>
+          {score != null && <span> / 100</span>}
+          <ResultBadges state={rating.state} band={rating.band} />
+        </div>
+        <RatingContext rating={rating} category={categoryName} />
+        {score == null && <Reasons reasons={reasons} />}
+      </section>
+      <section className="card analytics-panel">
+        <h2>{score == null ? 'Доступные критерии' : 'Вклад критериев · 0–100'}</h2>
+        {score != null && items.every((item) => item.contribution != null) && (
+          <div className="analytics-stack" aria-label="Взвешенные вклады критериев">
+            {items.map((item) => (
+              <button
+                type="button"
+                key={item.code}
+                title={`${item.title} · ${scoreText(item.contribution)}`}
+                aria-label={`${item.title} · ${scoreText(item.contribution)}`}
+                style={{ width: item.contribution + '%', backgroundColor: item.color }}
+                onClick={() => select(item.code)}
+              />
+            ))}
+          </div>
+        )}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Критерий</th>
+                <th scope="col">Балл</th>
+                <th scope="col">Вес</th>
+                {score != null && (
+                  <>
+                    <th scope="col">Вклад</th>
+                    <th scope="col">Недобрано</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.code}>
+                  <th scope="row">
+                    <button type="button" className="text-back" onClick={() => select(item.code)}>
+                      {item.code} · {item.title}
+                    </button>
+                  </th>
+                  <td>{scoreText(item.value)}</td>
+                  <td>{item.fraction == null ? '—' : formatDecimal(100 * item.fraction) + ' %'}</td>
+                  {score != null && (
+                    <>
+                      <td>{scoreText(item.contribution)}</td>
+                      <td>{scoreText(item.gap)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {score != null && (loss.gap ?? 0) > 0 && (
+          <p className="muted">
+            Наибольший недобор · {loss.title}, {scoreText(loss.gap)} балла.
+          </p>
+        )}
+      </section>
+      <section ref={detail} tabIndex={-1} className="card analytics-panel">
+        <h2>Основания расчёта</h2>
+        <div className="tab-row" aria-label="Детализация критерия">
+          {[{ code: 'ALL', title: 'Все сегменты' }, ...criteria].map((c) => (
+            <button
+              key={c.code}
+              type="button"
+              className={'tab' + (mode === c.code ? ' selected' : '')}
+              aria-pressed={mode === c.code}
+              onClick={() => select(c.code)}
+            >
+              {c.title}
+            </button>
+          ))}
+        </div>
+        {mode === 'K4' ? (
+          expert ? (
+            <>
+              <p>
+                <strong>{scoreText(expert.score)} / 100</strong> · {expert.justification}
+              </p>
+              <dl className="analytics-context">
+                <div>
+                  <dt>Наблюдения</dt>
+                  <dd>
+                    {formatDate(expert.periodStart)} – {formatDate(expert.periodEnd)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Применимость</dt>
+                  <dd>
+                    {formatDate(expert.applicableFrom)} – {formatDate(expert.applicableTo)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Утверждена</dt>
+                  <dd>{dateTime(expert.approvedAt)}</dd>
+                </div>
+              </dl>
+              <AppLink go={go} to={url('/assessments/' + expert.id, { back: currentUrl() })}>
+                Открыть экспертную оценку
+              </AppLink>
+            </>
+          ) : (
+            <Empty description="Экспертная оценка к этому снимку не привязана." />
+          )
+        ) : (
+          <>
+            <p className="muted">
+              В таблице сохранены входные данные расчёта. Ссылка открывает текущее состояние заказа.
+            </p>
+            {field && (
+              <label className="analytics-inline">
+                Показать сегменты
+                <select
+                  className="input"
+                  value={filter}
+                  onChange={(e) => update({ segments: e.target.value, page: null })}
+                >
+                  <option value="all">Все, сначала минимальные баллы</option>
+                  <option value="reduced">Балл ниже 100</option>
+                  <option value="missing">Балл отсутствует</option>
+                </select>
+              </label>
+            )}
+            {rows.length ? (
+              <>
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Заказ / сегмент</th>
+                        <th scope="col">Товар / категория</th>
+                        <th scope="col">План</th>
+                        <th scope="col">Рейтинговый срок</th>
+                        <th scope="col">Причина включения</th>
+                        {(mode === 'ALL' || mode === 'K1') && (
+                          <th scope="col">К сроку · балл K1</th>
+                        )}
+                        {(mode === 'ALL' || mode === 'K2') && (
+                          <th scope="col">Принято нетто · балл K2</th>
+                        )}
+                        {(mode === 'ALL' || mode === 'K3') && (
+                          <th scope="col">Годное / проверенное · балл K3</th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.slice(page * 15, (page + 1) * 15).map((row) => (
+                        <tr key={row.input.id}>
+                          <th scope="row">
+                            <AppLink
+                              go={go}
+                              to={url('/orders/' + row.orderId, { back: currentUrl() })}
+                            >
+                              {row.orderNumber}
+                            </AppLink>
+                            <small className="analytics-subtext">{row.segmentKey}</small>
+                          </th>
+                          <td>
+                            {row.product}
+                            <small className="analytics-subtext">{row.category}</small>
+                          </td>
+                          <td>
+                            {formatDecimal(row.input.orderedQty, 3)} {row.unit}
+                          </td>
+                          <td>{formatDate(row.ratingDueOn)}</td>
+                          <td>
+                            {selectionLabels[row.input.selectionReason] ??
+                              label(row.input.selectionReason)}
+                          </td>
+                          {(mode === 'ALL' || mode === 'K1') && renderK1(row)}
+                          {(mode === 'ALL' || mode === 'K2') && renderK2(row)}
+                          {(mode === 'ALL' || mode === 'K3') && renderK3(row)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pager
+                  page={page}
+                  totalPages={pages}
+                  totalElements={rows.length}
+                  onChange={(next) => update({ page: next })}
+                />
+              </>
+            ) : (
+              <Empty description="Нет сохранённых сегментов по выбранному фильтру." />
+            )}
+          </>
+        )}
+      </section>
+    </>
+  );
+}

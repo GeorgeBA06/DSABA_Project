@@ -17,6 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.net.URI;
 import java.net.http.*;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 /** Real HTTP -> JWT -> Controller -> Service -> JPA -> PostgreSQL smoke test. Requires Docker. */
@@ -125,6 +126,24 @@ class ApiSecurityWorkflowIT {
         String manager = token(managerLogin, "strong-test-password-12345");
         String specialist = token(specialistLogin, "strong-test-password-12345");
         assertEquals(403, call("GET", "/api/v1/admin/users", null, specialist).status());
+        assertEquals(401, call("GET", "/api/v1/analytics/portfolio", null, null).status());
+        for (String endpoint :
+                List.of(
+                        "/portfolio",
+                        "/operations",
+                        "/work?kind=ORDERS",
+                        "/ratings/" + UUID.randomUUID(),
+                        "/comparison?ids=" + UUID.randomUUID() + "," + UUID.randomUUID(),
+                        "/status-requests/" + UUID.randomUUID())) {
+            assertEquals(403, call("GET", "/api/v1/analytics" + endpoint, null, admin).status());
+        }
+        assertEquals(0, call("GET", "/api/v1/analytics/portfolio", null, specialist).body().size());
+        assertEquals(
+                0,
+                call("GET", "/api/v1/analytics/operations", null, manager)
+                        .body()
+                        .get("overdue")
+                        .asInt());
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         Result cat =
                 call(
@@ -178,6 +197,22 @@ class ApiSecurityWorkflowIT {
                         Map.of("status", "ACTIVE", "reason", "Начало сотрудничества"),
                         specialist);
         assertEquals(201, status.status());
+        String queue = "/api/v1/analytics/work?kind=PENDING&filter=STATUS_REQUEST";
+        assertTrue(
+                call("GET", queue, null, manager)
+                        .body()
+                        .get("items")
+                        .get(0)
+                        .get("canDecide")
+                        .asBoolean());
+        assertEquals(
+                false,
+                call("GET", queue, null, specialist)
+                        .body()
+                        .get("items")
+                        .get(0)
+                        .get("canDecide")
+                        .asBoolean());
         assertEquals(
                 200,
                 call(
@@ -188,7 +223,7 @@ class ApiSecurityWorkflowIT {
                                 Map.of("approve", true, "comment", "Согласовано"),
                                 manager)
                         .status());
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Minsk"));
         Result contract =
                 call(
                         "POST",
@@ -249,7 +284,7 @@ class ApiSecurityWorkflowIT {
                                                 "unitPrice",
                                                 15,
                                                 "dueOn",
-                                                today.toString()))),
+                                                today.minusDays(1).toString()))),
                         specialist);
         assertEquals(201, order.status());
         String orderId = value(order, "id");
@@ -272,16 +307,48 @@ class ApiSecurityWorkflowIT {
                                 Map.of("approve", true, "comment", "Одобрено"),
                                 manager)
                         .status());
-        String segmentId =
+        String operations = "/api/v1/analytics/operations?supplierId=" + supplierId;
+        String overdue = "/api/v1/analytics/work?kind=OVERDUE&supplierId=" + supplierId;
+        JsonNode late = call("GET", overdue, null, specialist).body();
+        assertEquals(1, late.get("totalElements").asInt());
+        assertEquals(1, late.get("items").get(0).get("daysLate").asInt());
+        assertEquals(10, late.get("items").get(0).get("remaining").asInt());
+
+        JsonNode original =
                 call(
                                 "GET",
                                 "/api/v1/orders/versions/" + orderVersionId + "/lines",
                                 null,
                                 specialist)
                         .body()
-                        .get(0)
-                        .get("id")
-                        .asText();
+                        .get(0);
+        Result rescheduled =
+                call(
+                        "POST",
+                        "/api/v1/orders/" + orderId + "/reschedule",
+                        Map.of(
+                                "segmentKey",
+                                original.get("segmentKey").asText(),
+                                "newDueOn",
+                                today.plusDays(2).toString(),
+                                "reason",
+                                "Запрос поставщика"),
+                        specialist);
+        assertEquals(200, rescheduled.status());
+        String revision = "/api/v1/orders/versions/" + value(rescheduled, "id");
+        assertEquals(200, call("POST", revision + "/submit", null, specialist).status());
+        assertEquals(
+                200,
+                call(
+                                "POST",
+                                revision + "/decision",
+                                Map.of("approve", true, "comment", "Согласовано"),
+                                manager)
+                        .status());
+        JsonNode revised = call("GET", revision + "/lines", null, specialist).body().get(0);
+        assertEquals(today.minusDays(1).toString(), revised.get("ratingDueOn").asText());
+        assertEquals(0, call("GET", operations, null, manager).body().get("overdue").asInt());
+        String segmentId = revised.get("id").asText();
         Result delivery =
                 call(
                         "POST",
@@ -302,6 +369,8 @@ class ApiSecurityWorkflowIT {
                                 null,
                                 specialist)
                         .status());
+        assertEquals(
+                1, call("GET", operations, null, specialist).body().get("uninspected").asInt());
         String deliveryLine =
                 call(
                                 "GET",
@@ -342,6 +411,23 @@ class ApiSecurityWorkflowIT {
                                 null,
                                 specialist)
                         .status());
+        String linked = "/api/v1/analytics/work?kind=";
+        assertEquals(
+                deliveryId,
+                call("GET", linked + "DELIVERIES&filter=" + orderId, null, specialist)
+                        .body()
+                        .get("items")
+                        .get(0)
+                        .get("id")
+                        .asText());
+        assertEquals(
+                value(inspection, "id"),
+                call("GET", linked + "ACCEPTANCES&filter=" + deliveryId, null, manager)
+                        .body()
+                        .get("items")
+                        .get(0)
+                        .get("id")
+                        .asText());
         Result rating =
                 call(
                         "POST",
@@ -350,6 +436,70 @@ class ApiSecurityWorkflowIT {
                         manager);
         assertEquals(200, rating.status());
         assertEquals("PRELIMINARY", value(rating, "state"));
+        assertEquals(
+                0, call("GET", operations, null, specialist).body().get("uninspected").asInt());
+        String detail = "/api/v1/analytics/ratings/" + value(rating, "id");
+        JsonNode saved = call("GET", detail, null, specialist).body();
+        assertEquals("PRELIMINARY", saved.get("rating").get("state").asText());
+        assertTrue(saved.get("rating").get("totalScore").isNull());
+        assertEquals(0, saved.get("rating").get("timelinessScore").asInt());
+        assertEquals(0.35, saved.get("rules").get("timeliness").asDouble());
+        assertTrue(saved.get("reasons").has("minimumOrders"));
+        assertEquals(orderId, saved.get("segments").get(0).get("orderId").asText());
+        assertEquals(
+                today.minusDays(1).toString(),
+                saved.get("segments").get(0).get("ratingDueOn").asText());
+
+        Result candidate =
+                call("POST", "/api/v1/suppliers", Map.of("name", "Кандидат " + suffix), specialist);
+        assertEquals(201, candidate.status());
+        String ids = supplierId + "," + value(candidate, "id");
+        JsonNode portfolio = call("GET", "/api/v1/analytics/portfolio", null, specialist).body();
+        assertEquals(2, portfolio.size());
+        assertEquals(
+                1,
+                call("GET", "/api/v1/analytics/comparison?ids=" + ids, null, specialist)
+                        .body()
+                        .size());
+        assertEquals(
+                0,
+                call(
+                                "GET",
+                                "/api/v1/analytics/comparison?ids="
+                                        + ids
+                                        + "&categoryId="
+                                        + value(cat, "id"),
+                                null,
+                                manager)
+                        .body()
+                        .size());
+        assertEquals(
+                422,
+                call("GET", "/api/v1/analytics/comparison?ids=" + supplierId, null, specialist)
+                        .status());
+        assertEquals(
+                422,
+                call(
+                                "GET",
+                                "/api/v1/analytics/comparison?ids=" + supplierId + "," + supplierId,
+                                null,
+                                manager)
+                        .status());
+        assertEquals(
+                422,
+                call(
+                                "GET",
+                                "/api/v1/analytics/comparison?ids="
+                                        + ids
+                                        + ","
+                                        + UUID.randomUUID()
+                                        + ","
+                                        + UUID.randomUUID()
+                                        + ","
+                                        + UUID.randomUUID(),
+                                null,
+                                manager)
+                        .status());
         assertEquals(406, call("GET", "/api/v1/reports/suppliers.xlsx", null, manager).status());
         Result exported = call("GET", "/api/v1/reports/suppliers.xlsx", null, manager, XLSX);
         assertEquals(200, exported.status());

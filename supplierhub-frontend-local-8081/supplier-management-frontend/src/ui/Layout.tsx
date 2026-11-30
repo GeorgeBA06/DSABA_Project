@@ -35,14 +35,19 @@ export function AppLayout({
   const sections = [
     {
       name: 'Обзор',
-      entries: [{ id: 'dashboard', short: 'Главная', icon: 'grid', url: '/dashboard' }],
+      entries: [
+        { id: 'dashboard', short: 'Главная', icon: 'grid', url: '/dashboard' },
+        ...(can('PROCUREMENT_MANAGER', 'PROCUREMENT_SPECIALIST')
+          ? [{ id: 'analytics', short: 'Аналитика', icon: 'chart', url: '/analytics' }]
+          : []),
+      ],
     },
     ...[
       'Основное',
       'Закупки',
       'Исполнение',
       'Отношения',
-      'Аналитика',
+      'Рейтинги',
       'Решения',
       'Справочники',
       'Администрирование',
@@ -50,7 +55,10 @@ export function AppLayout({
       name,
       entries: resources
         .filter(
-          (item) => item.group === name && !nestedResourceIds.has(item.id) && can(...item.access),
+          (item) =>
+            (item.group === name || (name === 'Рейтинги' && item.group === 'Аналитика')) &&
+            !nestedResourceIds.has(item.id) &&
+            can(...item.access),
         )
         .map((item) => ({ id: item.id, short: item.short, icon: item.icon, url: `/${item.id}` })),
     })),

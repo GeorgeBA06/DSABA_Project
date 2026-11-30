@@ -43,12 +43,14 @@ for path in base.rglob("*.java"):
 
 baseline = json.loads((root / "docs/OPENAPI_CONTRACT_BASELINE_STAGE4.json").read_text())
 current = json.loads((root / "docs/openapi.json").read_text())
-assert baseline == current, (
-    "OpenAPI changed; inspect potential frontend compatibility break"
-)
+for path, methods in baseline["paths"].items():
+    for method, contract in methods.items():
+        assert current["paths"][path][method] == contract, (path, method)
+for name, schema in baseline["components"]["schemas"].items():
+    assert current["components"]["schemas"][name] == schema, name
 operations = sum(len(verbs) for verbs in current["paths"].values())
-assert operations == 97, operations
+assert operations == 103, operations
 
 print("PASS: 40 request DTOs + 34 response DTOs, one record per Java file")
 print("PASS: 9 module mappers, no monolithic Requests/Views container")
-print("PASS: exactly unchanged OpenAPI contract for all 97 operations")
+print("PASS: 97 baseline OpenAPI operations unchanged; 6 analytics reads added")

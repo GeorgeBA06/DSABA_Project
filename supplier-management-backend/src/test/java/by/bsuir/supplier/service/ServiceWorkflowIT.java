@@ -21,6 +21,8 @@ import by.bsuir.supplier.service.common.BusinessException;
 import by.bsuir.supplier.service.contract.ContractService;
 import by.bsuir.supplier.service.fulfillment.*;
 import by.bsuir.supplier.service.order.*;
+import by.bsuir.supplier.service.query.OperationsQueries;
+import by.bsuir.supplier.service.query.RatingQueries;
 import by.bsuir.supplier.service.rating.*;
 import by.bsuir.supplier.service.supplier.SupplierService;
 
@@ -81,6 +83,8 @@ class ServiceWorkflowIT {
     @Autowired SupplierProductRepository supplierProducts;
     @Autowired CorrectionService corrections;
     @Autowired FulfillmentLedger ledger;
+    @Autowired OperationsQueries operations;
+    @Autowired RatingQueries ratingQueries;
     @Autowired ExpertAssessmentRepository expertRepository;
 
     record Fixture(
@@ -146,9 +150,9 @@ class ServiceWorkflowIT {
                         s.getId(),
                         new ContractService.Terms(
                                 "C-" + UUID.randomUUID(),
-                                LocalDate.now(),
-                                LocalDate.now().minusDays(1),
-                                LocalDate.now().plusDays(180),
+                                LocalDate.now(ZoneId.of("Europe/Minsk")),
+                                LocalDate.now(ZoneId.of("Europe/Minsk")).minusDays(1),
+                                LocalDate.now(ZoneId.of("Europe/Minsk")).plusDays(180),
                                 "Условия"));
         ContractVersion cv = contractVersions.findByContract_Id(con.getId()).get(0);
         contracts.submit(author.getId(), cv.getId());
@@ -164,7 +168,7 @@ class ServiceWorkflowIT {
                                         product.getId(),
                                         quantity,
                                         new BigDecimal("10.00"),
-                                        LocalDate.now())));
+                                        LocalDate.now(ZoneId.of("Europe/Minsk")))));
         OrderVersion v = orderVersions.findByOrder_Id(order.getId()).get(0);
         orders.submit(author.getId(), v.getId());
         orders.decide(manager.getId(), v.getId(), true, "Согласовано");
@@ -186,7 +190,7 @@ class ServiceWorkflowIT {
                 receiving.registerDelivery(
                         f.specialist(),
                         f.order(),
-                        LocalDate.now(),
+                        LocalDate.now(ZoneId.of("Europe/Minsk")),
                         "D-1",
                         List.of(
                                 new ReceivingService.ReceivedItem(
@@ -197,7 +201,7 @@ class ServiceWorkflowIT {
                 receiving.registerInspection(
                         f.specialist(),
                         d.getId(),
-                        LocalDate.now(),
+                        LocalDate.now(ZoneId.of("Europe/Minsk")),
                         List.of(
                                 new ReceivingService.InspectionItem(
                                         deliveredLine,
@@ -211,7 +215,7 @@ class ServiceWorkflowIT {
                 returns.create(
                         f.specialist(),
                         f.order(),
-                        LocalDate.now(),
+                        LocalDate.now(ZoneId.of("Europe/Minsk")),
                         "Выявлен дефект",
                         List.of(
                                 new ReturnService.ReturnItem(
@@ -222,7 +226,7 @@ class ServiceWorkflowIT {
                 returns.create(
                         f.specialist(),
                         f.order(),
-                        LocalDate.now(),
+                        LocalDate.now(ZoneId.of("Europe/Minsk")),
                         "Повторный дефект",
                         List.of(
                                 new ReturnService.ReturnItem(
@@ -332,6 +336,8 @@ class ServiceWorkflowIT {
                                 new ReceivingService.ReceivedItem(
                                         f.segment(), new BigDecimal("10"))));
         receiving.confirmDelivery(f.specialist(), d.getId());
+        var initial = ratings.calculate(f.manager(), f.supplier(), RatingScope.OVERALL, null);
+        var before = ratingQueries.explanation(f.manager(), initial.getId());
         FactCorrection c =
                 corrections.proposeReceipt(
                         f.specialist(),
@@ -343,6 +349,15 @@ class ServiceWorkflowIT {
                                         f.segment(), new BigDecimal("9"))));
         corrections.submit(f.specialist(), c.getId());
         corrections.decide(f.manager(), c.getId(), true, "Исправлено");
+        var unchecked = operations.work(f.manager(), f.supplier(), "UNINSPECTED", "", 0);
+        assertEquals(1L, unchecked.totalElements());
+        assertTrue(!d.getId().equals(unchecked.items().getFirst().id()));
+
+        var recalculated = ratings.calculate(f.manager(), f.supplier(), RatingScope.OVERALL, null);
+        assertTrue(!recalculated.getId().equals(initial.getId()));
+        assertEquals(before, ratingQueries.explanation(f.manager(), initial.getId()));
+        assertEquals(1, before.segments().size());
+
         String segmentKey =
                 segments.findByOrderVersion_Id(
                                 orderVersions.findByOrder_Id(f.order()).get(0).getId())
@@ -369,7 +384,7 @@ class ServiceWorkflowIT {
                                         f.product(),
                                         new BigDecimal("8"),
                                         new BigDecimal("3.00"),
-                                        LocalDate.now())));
+                                        LocalDate.now(ZoneId.of("Europe/Minsk")))));
         OrderVersion initial = orderVersions.findByOrder_Id(another.getId()).get(0);
         orders.submit(f.specialist(), initial.getId());
         orders.decide(f.manager(), initial.getId(), false, "Пересмотреть количество");
@@ -382,7 +397,7 @@ class ServiceWorkflowIT {
                                         f.product(),
                                         new BigDecimal("9"),
                                         new BigDecimal("3.00"),
-                                        LocalDate.now())),
+                                        LocalDate.now(ZoneId.of("Europe/Minsk")))),
                         "Исправлен черновик");
         assertEquals(
                 VersionState.REJECTED,
@@ -407,13 +422,14 @@ class ServiceWorkflowIT {
                         f.specialist(),
                         f.order(),
                         segments.findByOrderVersion_Id(before.getId()).get(0).getSegmentKey(),
-                        LocalDate.now().plusDays(5),
+                        LocalDate.now(ZoneId.of("Europe/Minsk")).plusDays(5),
                         "Перенос поставщиком");
         assertEquals(VersionState.DRAFT, change.getState());
         orders.submit(f.specialist(), change.getId());
         orders.decide(f.manager(), change.getId(), true, "Согласовано");
         OrderVersionLine revised = segments.findByOrderVersion_Id(change.getId()).get(0);
-        assertEquals(LocalDate.now(), revised.getRatingDueOn());
-        assertEquals(LocalDate.now().plusDays(5), revised.getExecutionDueOn());
+        assertEquals(LocalDate.now(ZoneId.of("Europe/Minsk")), revised.getRatingDueOn());
+        assertEquals(
+                LocalDate.now(ZoneId.of("Europe/Minsk")).plusDays(5), revised.getExecutionDueOn());
     }
 }

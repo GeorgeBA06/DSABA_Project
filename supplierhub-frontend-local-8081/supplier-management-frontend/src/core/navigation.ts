@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 export function usePathname() {
-  const [path, setPath] = useState(window.location.pathname);
+  const [path, setPath] = useState(window.location.pathname + window.location.search);
   useEffect(() => {
-    const handler = () => setPath(window.location.pathname);
+    const handler = () => setPath(window.location.pathname + window.location.search);
     window.addEventListener('popstate', handler);
     return () => window.removeEventListener('popstate', handler);
   }, []);
   const go = (url: string) => {
-    if (window.location.pathname !== url) window.history.pushState({}, '', url);
-    setPath(url);
+    if (window.location.pathname + window.location.search !== url)
+      window.history.pushState({}, '', url);
+    window.dispatchEvent(new PopStateEvent('popstate'));
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
-  return { path, go };
+  const current = new URL(path, window.location.origin);
+  return { path: current.pathname, location: path, search: current.search, go };
 }
 export function shortId(value: unknown): string {
   return typeof value === 'string' ? value.slice(0, 8) : '—';

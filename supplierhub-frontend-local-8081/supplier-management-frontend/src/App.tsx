@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { AuthProvider, useAuth } from './core/auth';
+import { lazy, Suspense, useEffect } from 'react';
+import { AuthProvider, BUSINESS_ROLES, useAuth } from './core/auth';
 import { usePathname } from './core/navigation';
 import { findResource } from './core/resources';
 import { AppLayout } from './ui/Layout';
@@ -12,8 +12,22 @@ import { CreateForm } from './pages/Forms';
 import { Reports } from './pages/Reports';
 import { ReceivingWorkflow } from './pages/Workflows';
 import { OperationPage } from './pages/Operations';
+import { RatingResult } from './pages/analytics/RatingResult';
+import { StatusRequestDetail, WorkList } from './pages/analytics/Operations';
+import { SupplierTabs } from './pages/analytics/shared';
+
+const Portfolio = lazy(() =>
+  import('./pages/analytics/Portfolio').then((page) => ({ default: page.Portfolio })),
+);
+const Comparison = lazy(() =>
+  import('./pages/analytics/Comparison').then((page) => ({ default: page.Comparison })),
+);
+const SupplierProfile = lazy(() =>
+  import('./pages/analytics/SupplierProfile').then((page) => ({ default: page.SupplierProfile })),
+);
+
 function Routes() {
-  const { path, go } = usePathname();
+  const { path, location, search, go } = usePathname();
   const { status, can } = useAuth();
   useEffect(() => {
     if (status === 'signedIn' && (path === '/' || path === '/login')) go('/dashboard');
@@ -26,11 +40,29 @@ function Routes() {
     );
   if (status === 'guest') return <AuthPage />;
   const segments = path.split('/').filter(Boolean);
+  const analyticsAllowed = can(...BUSINESS_ROLES);
+  const denied = <ErrorBanner error="Недостаточно прав для просмотра раздела." />;
   const resource = findResource(segments[0] || '');
   let content;
   if (path === '/dashboard' || path === '/') content = <Dashboard go={go} />;
+  else if (path === '/analytics')
+    content = analyticsAllowed ? <Portfolio key={location} go={go} /> : denied;
+  else if (path === '/analytics/compare')
+    content = analyticsAllowed ? <Comparison key={location} go={go} /> : denied;
+  else if (path === '/operations/work')
+    content = analyticsAllowed ? <WorkList key={location} go={go} /> : denied;
+  else if (
+    segments[0] === 'operations' &&
+    segments[1] === 'status-requests' &&
+    segments.length === 3
+  )
+    content = analyticsAllowed ? (
+      <StatusRequestDetail key={location} id={segments[2]} go={go} />
+    ) : (
+      denied
+    );
   else if (segments[0] === 'operation' && segments[1])
-    content = <OperationPage key={path} kind={segments[1]} id={segments[2]} go={go} />;
+    content = <OperationPage key={location} kind={segments[1]} id={segments[2]} go={go} />;
   else if (path === '/reports' && can('PROCUREMENT_SPECIALIST', 'PROCUREMENT_MANAGER'))
     content = <Reports />;
   else if (resource) {
@@ -51,6 +83,18 @@ function Routes() {
           go={go}
         />
       );
+    else if (segments.length === 2 && resource.id === 'ratings')
+      content = <RatingResult key={location} id={segments[1]} go={go} />;
+    else if (segments.length === 2 && resource.id === 'suppliers')
+      content =
+        new URLSearchParams(search).get('tab') === 'analytics' ? (
+          <SupplierProfile key={location} id={segments[1]} go={go} />
+        ) : (
+          <>
+            <SupplierTabs id={segments[1]} analytics={false} go={go} />
+            <Details key={location} resourceId={resource.id} id={segments[1]} go={go} />
+          </>
+        );
     else if (segments.length === 2)
       content = (
         <Details
@@ -73,7 +117,7 @@ function Routes() {
     );
   return (
     <AppLayout path={path} go={go}>
-      {content}
+      <Suspense fallback={<Loading />}>{content}</Suspense>
     </AppLayout>
   );
 }

@@ -53,6 +53,13 @@ def type_schema(t):
         return {"type": "number", "format": "decimal"}
     if t.startswith("List<") or t.startswith("Set<"):
         return {"type": "array", "items": type_schema(t[t.find("<") + 1 : -1].strip())}
+    if t.startswith("Map<String,"):
+        return {
+            "type": "object",
+            "additionalProperties": type_schema(t.split(",", 1)[1][:-1].strip()),
+        }
+    if t == "Object":
+        return {}
     if t in enums:
         return {"type": "string", "enum": enums[t]}
     if t.endswith("Request") and t in request_names:
@@ -73,6 +80,11 @@ for file in sorted((root / "dto/request").glob("*Request.java")):
 for file in sorted((root / "dto/response").glob("*.java")):
     views.extend(
         re.finditer(r"public record (\w+)\(([\s\S]*?)\)\s*\{\}", file.read_text())
+    )
+# Analytics records include an enclosing record with a nested segment record.
+for file in sorted((root / "dto/analytics").glob("*.java")):
+    views.extend(
+        re.finditer(r"public record (\w+)\(([\s\S]*?)\)\s*\{", file.read_text())
     )
 request_names = {m.group(1) for m in reqs}
 view_names = {m.group(1) for m in views}
@@ -227,6 +239,25 @@ for f in sorted(controllers.glob("*Controller.java")):
                         }
                     )
 
+        if path.startswith("/api/v1/analytics/"):
+            for typ, param_name in re.findall(
+                r"@RequestParam(?:\([^)]*\))?\s+((?:List<UUID>|UUID|String))\s+(\w+)",
+                signature,
+            ):
+                pms.append(
+                    {
+                        "name": param_name,
+                        "in": "query",
+                        "required": param_name in ("kind", "ids"),
+                        "schema": type_schema(typ),
+                        **(
+                            {"style": "form", "explode": False}
+                            if param_name == "ids"
+                            else {}
+                        ),
+                    }
+                )
+
         def response_type(t):
             if t.startswith("PageResponse<"):
                 child = t[len("PageResponse<") : -1].split(".")[-1]
@@ -321,11 +352,27 @@ for f in sorted(controllers.glob("*Controller.java")):
                 },
             }
         paths.setdefault(path, {})[method] = op
+for schema_name, keys in {
+    "PortfolioRow": (
+        "ratingId",
+        "state",
+        "score",
+        "band",
+        "calculatedAt",
+        "orderCount",
+        "lineCount",
+    ),
+    "WorkItem": ("orderId", "supplier", "dueOn", "remaining", "unit", "daysLate"),
+    "RatingExplanation": ("categoryName",),
+}.items():
+    for key in keys:
+        schemas[schema_name]["properties"][key]["nullable"] = True
+
 spec = {
     "openapi": "3.0.3",
     "info": {
         "title": "Supplier Management API",
-        "description": "Минимальный API управления поставщиками; роли действуют на сервере, actorId берётся из JWT; схема актуальна для Stage 4.",
+        "description": "Минимальный API управления поставщиками; роли действуют на сервере, actorId берётся из JWT; закупочная аналитика доступна через /api/v1/analytics.",
         "version": "0.5.0",
     },
     "servers": [{"url": "http://localhost:8080"}],

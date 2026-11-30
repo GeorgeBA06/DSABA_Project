@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Supplier Management API",
-    "description": "Минимальный API управления поставщиками; роли действуют на сервере, actorId берётся из JWT; схема актуальна для Stage 4.",
+    "description": "Минимальный API управления поставщиками; роли действуют на сервере, actorId берётся из JWT; закупочная аналитика доступна через /api/v1/analytics.",
     "version": "0.5.0"
   },
   "servers": [
@@ -1243,6 +1243,569 @@
         "security": [
           {
             "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/portfolio": {
+      "get": {
+        "operationId": "AnalyticsReadController_portfolio",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PortfolioRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/ratings/{id}": {
+      "get": {
+        "operationId": "AnalyticsReadController_rating",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingExplanation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/comparison": {
+      "get": {
+        "operationId": "AnalyticsReadController_comparison",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierRatingView"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/operations": {
+      "get": {
+        "operationId": "AnalyticsReadController_operations",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationsSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/work": {
+      "get": {
+        "operationId": "AnalyticsReadController_work",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PageResponse"
+                    }
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000
+            }
+          },
+          {
+            "name": "supplierId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/status-requests/{id}": {
+      "get": {
+        "operationId": "AnalyticsReadController_statusRequest",
+        "tags": [
+          "AnalyticsRead"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierStatusRequestView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется вход",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт данных",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Нарушение бизнес-правила",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -8929,20 +9492,35 @@
       }
     },
     "schemas": {
-      "ViolationType": {
+      "RatingScope": {
         "type": "string",
         "enum": [
-          "LATE",
-          "SHORTAGE",
-          "QUALITY",
+          "OVERALL",
+          "CATEGORY"
+        ]
+      },
+      "RemedyType": {
+        "type": "string",
+        "enum": [
+          "REPLACEMENT",
+          "ADDITIONAL_DELIVERY",
+          "REFUND",
           "OTHER"
         ]
       },
-      "SelectionReason": {
+      "Initiator": {
         "type": "string",
         "enum": [
-          "DUE_IN_PERIOD",
-          "OPEN_AT_PERIOD_START"
+          "BUYER",
+          "SUPPLIER",
+          "CORRECTION"
+        ]
+      },
+      "ClosureAction": {
+        "type": "string",
+        "enum": [
+          "CLOSE",
+          "REOPEN"
         ]
       },
       "RatingBand": {
@@ -8954,12 +9532,86 @@
           "LOW"
         ]
       },
+      "ViolationType": {
+        "type": "string",
+        "enum": [
+          "LATE",
+          "SHORTAGE",
+          "QUALITY",
+          "OTHER"
+        ]
+      },
       "ClaimResult": {
         "type": "string",
         "enum": [
           "FULL",
           "PARTIAL",
           "NONE"
+        ]
+      },
+      "RoleCode": {
+        "type": "string",
+        "enum": [
+          "PROCUREMENT_SPECIALIST",
+          "PROCUREMENT_MANAGER",
+          "ADMINISTRATOR"
+        ]
+      },
+      "FactState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "CONFIRMED",
+          "CANCELLED"
+        ]
+      },
+      "ClosureResult": {
+        "type": "string",
+        "enum": [
+          "FULFILLED",
+          "CLOSED_WITH_REMAINDER"
+        ]
+      },
+      "SupplierStatus": {
+        "type": "string",
+        "enum": [
+          "CANDIDATE",
+          "ACTIVE",
+          "SUSPENDED",
+          "TERMINATED"
+        ]
+      },
+      "ReturnState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PENDING",
+          "CONFIRMED",
+          "REJECTED"
+        ]
+      },
+      "ContractState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "REGISTERED",
+          "TERMINATED"
+        ]
+      },
+      "SelectionReason": {
+        "type": "string",
+        "enum": [
+          "DUE_IN_PERIOD",
+          "OPEN_AT_PERIOD_START"
+        ]
+      },
+      "VersionState": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PENDING",
+          "APPROVED",
+          "REJECTED"
         ]
       },
       "ClaimState": {
@@ -8972,53 +9624,11 @@
           "CANCELLED"
         ]
       },
-      "SupplierStatus": {
+      "AuditCategory": {
         "type": "string",
         "enum": [
-          "CANDIDATE",
-          "ACTIVE",
-          "SUSPENDED",
-          "TERMINATED"
-        ]
-      },
-      "RoleCode": {
-        "type": "string",
-        "enum": [
-          "PROCUREMENT_SPECIALIST",
-          "PROCUREMENT_MANAGER",
-          "ADMINISTRATOR"
-        ]
-      },
-      "DecisionState": {
-        "type": "string",
-        "enum": [
-          "PENDING",
-          "APPROVED",
-          "REJECTED"
-        ]
-      },
-      "ClosureResult": {
-        "type": "string",
-        "enum": [
-          "FULFILLED",
-          "CLOSED_WITH_REMAINDER"
-        ]
-      },
-      "FactState": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "CONFIRMED",
-          "CANCELLED"
-        ]
-      },
-      "OriginReason": {
-        "type": "string",
-        "enum": [
-          "INITIAL",
-          "BUYER_CHANGE",
-          "SUPPLIER_RESCHEDULE",
-          "CORRECTION"
+          "BUSINESS",
+          "SECURITY"
         ]
       },
       "OrderState": {
@@ -9032,29 +9642,12 @@
           "CANCELLED"
         ]
       },
-      "ReturnState": {
+      "DecisionState": {
         "type": "string",
         "enum": [
-          "DRAFT",
           "PENDING",
-          "CONFIRMED",
+          "APPROVED",
           "REJECTED"
-        ]
-      },
-      "RemedyType": {
-        "type": "string",
-        "enum": [
-          "REPLACEMENT",
-          "ADDITIONAL_DELIVERY",
-          "REFUND",
-          "OTHER"
-        ]
-      },
-      "UserStatus": {
-        "type": "string",
-        "enum": [
-          "ACTIVE",
-          "BLOCKED"
         ]
       },
       "OrderVersionKind": {
@@ -9064,29 +9657,20 @@
           "CHANGE"
         ]
       },
-      "AuditCategory": {
+      "OriginReason": {
         "type": "string",
         "enum": [
-          "BUSINESS",
-          "SECURITY"
-        ]
-      },
-      "InteractionChannel": {
-        "type": "string",
-        "enum": [
-          "EMAIL",
-          "PHONE",
-          "MEETING",
-          "MESSENGER",
-          "OTHER"
-        ]
-      },
-      "Initiator": {
-        "type": "string",
-        "enum": [
-          "BUYER",
-          "SUPPLIER",
+          "INITIAL",
+          "BUYER_CHANGE",
+          "SUPPLIER_RESCHEDULE",
           "CORRECTION"
+        ]
+      },
+      "UserStatus": {
+        "type": "string",
+        "enum": [
+          "ACTIVE",
+          "BLOCKED"
         ]
       },
       "RatingState": {
@@ -9097,35 +9681,14 @@
           "PUBLISHED"
         ]
       },
-      "VersionState": {
+      "InteractionChannel": {
         "type": "string",
         "enum": [
-          "DRAFT",
-          "PENDING",
-          "APPROVED",
-          "REJECTED"
-        ]
-      },
-      "ContractState": {
-        "type": "string",
-        "enum": [
-          "DRAFT",
-          "REGISTERED",
-          "TERMINATED"
-        ]
-      },
-      "RatingScope": {
-        "type": "string",
-        "enum": [
-          "OVERALL",
-          "CATEGORY"
-        ]
-      },
-      "ClosureAction": {
-        "type": "string",
-        "enum": [
-          "CLOSE",
-          "REOPEN"
+          "EMAIL",
+          "PHONE",
+          "MEETING",
+          "MESSENGER",
+          "OTHER"
         ]
       },
       "Account": {
@@ -11393,6 +11956,223 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "OperationsSummary": {
+        "type": "object",
+        "properties": {
+          "businessDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "loadedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activeSuppliers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "runningOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overdue": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "openClaims": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uninspected": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderStates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "pendingTypes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "urgent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItem"
+            }
+          }
+        }
+      },
+      "PortfolioRow": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "ratingId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "format": "decimal",
+            "nullable": true
+          },
+          "band": {
+            "type": "string",
+            "nullable": true
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "lineCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        }
+      },
+      "RatingExplanation": {
+        "type": "object",
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/SupplierRatingView"
+          },
+          "supplierName": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string",
+            "nullable": true
+          },
+          "rules": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "reasons": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "expert": {
+            "$ref": "#/components/schemas/ExpertAssessmentView"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "$ref": "#/components/schemas/RatingLineInputView"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "segmentKey": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "ratingDueOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "WorkItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "supplier": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string"
+          },
+          "dueOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "remaining": {
+            "type": "number",
+            "format": "decimal",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "daysLate": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "canDecide": {
+            "type": "boolean"
           }
         }
       },

@@ -155,8 +155,13 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     put(
         "org.springframework.jdbc.core",
+        "RowMapper",
+        "public interface RowMapper<T> { T mapRow(java.sql.ResultSet rs, int row) throws java.sql.SQLException; }",
+    )
+    put(
+        "org.springframework.jdbc.core",
         "JdbcTemplate",
-        "public class JdbcTemplate { public <T> java.util.List<T> queryForList(String sql,Class<T> type){return null;} public int update(String sql,Object... args){return 0;} }",
+        "public class JdbcTemplate { public <T> java.util.List<T> query(String sql,RowMapper<T> mapper,Object... args){return null;} public <T> T queryForObject(String sql,Class<T> type,Object... args){return null;} public <T> java.util.List<T> queryForList(String sql,Class<T> type){return null;} public int update(String sql,Object... args){return 0;} }",
     )
     put(
         "org.springframework.dao",
@@ -255,7 +260,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(
         "org.springframework.web.bind.annotation",
         "RequestParam",
-        'public @interface RequestParam { String value() default ""; String defaultValue() default ""; }',
+        'public @interface RequestParam { String value() default ""; String defaultValue() default ""; boolean required() default true; }',
     )
     put(
         "org.springframework.web.bind.annotation",
@@ -562,7 +567,7 @@ with tempfile.TemporaryDirectory() as tmp:
     put(
         "com.fasterxml.jackson.databind",
         "JsonNode",
-        "public class JsonNode {public JsonNode get(String key){return null;} public JsonNode get(int i){return null;} public String asText(){return null;} }",
+        "public class JsonNode {public JsonNode get(String key){return null;} public JsonNode get(int i){return null;} public String asText(){return null;} public int asInt(){return 0;} public int size(){return 0;} public boolean asBoolean(){return false;} public boolean isNull(){return false;} public double asDouble(){return 0;} public boolean has(String key){return false;} }",
     )
     put(
         "com.fasterxml.jackson.databind",

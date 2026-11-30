@@ -922,9 +922,14 @@ textarea.input {
   }
   .topbar {
     height: 60px;
+    padding: 0 12px;
+    gap: 8px;
   }
   .topbar-location {
     font-size: 11px;
+  }
+  .topbar-right {
+    gap: 8px;
   }
   .current-account > div {
     display: none;

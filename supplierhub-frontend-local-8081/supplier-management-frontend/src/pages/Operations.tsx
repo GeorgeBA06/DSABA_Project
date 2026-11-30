@@ -156,6 +156,17 @@ export function OperationPage({
           ? await allRows('/suppliers')
           : [];
         const cats = kind === 'rating-calculate' ? await allRows('/catalog/categories') : [];
+        if (kind === 'rating-calculate') {
+          const context = new URLSearchParams(window.location.search);
+          const supplier = context.get('supplier');
+          const category = context.get('category');
+          if (supplierList.some((item) => item.id === supplier))
+            defaultValues.supplierId = supplier;
+          if (cats.some((item) => item.id === category)) {
+            defaultValues.scope = 'CATEGORY';
+            defaultValues.categoryId = category;
+          }
+        }
         const orderList = kind === 'claim-create' ? await allRows('/orders') : [];
         if (kind === 'claim-resolve' && id) {
           const claim = await api.get<JsonRecord>(`/relationships/claims/${id}`);

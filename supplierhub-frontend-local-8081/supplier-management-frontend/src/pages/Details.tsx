@@ -1,3 +1,4 @@
+import { AppLink, BackLink, currentUrl, url } from './analytics/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../core/api';
 import { useAuth } from '../core/auth';
@@ -270,9 +271,6 @@ export function Details({
         } else if (resourceId === 'returns') {
           child = await api.get<JsonRecord[]>(`/fulfillment/returns/${id}/lines`);
           cType = 'Строки возврата';
-        } else if (resourceId === 'ratings') {
-          child = await api.get<JsonRecord[]>(`/ratings/${id}/inputs`);
-          cType = 'Исходные показатели';
         } else if (resourceId === 'users') {
           const roles = await api.get<string[]>(`/admin/users/${id}/roles`);
           child = roles.map((role) => ({ id: role, role }));
@@ -412,9 +410,7 @@ export function Details({
     : [];
   return (
     <>
-      <button className="text-back" onClick={() => go(`/${resourceId}`)}>
-        ← Вернуться в реестр
-      </button>
+      <BackLink go={go} fallback={`/${resourceId}`} />
       <PageHeading
         title={String(record?.name || record?.number || record?.displayName || resource.title)}
         subtitle={resource.title}
@@ -602,17 +598,22 @@ export function Details({
                     </div>
                   </section>
                 )}
-                {resourceId === 'ratings' && (
-                  <section className="card">
-                    <h2>Методика</h2>
-                    <p className="muted">
-                      Сроки — 35%, полнота — 25%, качество — 30%, взаимодействие — 10%.
-                    </p>
-                    <p className="muted">Результат определяет сервер.</p>
-                  </section>
-                )}
               </aside>
             </div>
+            {(resourceId === 'orders' || resourceId === 'deliveries') && (
+              <section className="card analytics-panel">
+                <AppLink
+                  go={go}
+                  to={url('/operations/work', {
+                    kind: resourceId === 'orders' ? 'DELIVERIES' : 'ACCEPTANCES',
+                    filter: id,
+                    back: currentUrl(),
+                  })}
+                >
+                  {resourceId === 'orders' ? 'Поступления по заказу' : 'Приёмки по поступлению'}
+                </AppLink>
+              </section>
+            )}
             {resourceId === 'suppliers' && (
               <section className="card section-space">
                 <h2>Предлагаемые товары</h2>
