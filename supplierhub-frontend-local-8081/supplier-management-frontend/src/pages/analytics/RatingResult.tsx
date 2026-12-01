@@ -1,7 +1,10 @@
 import { useRef } from 'react';
+import { FullText } from '../../ui/FullText';
+import { allRows } from '../../core/data';
+import './rating-result.css';
 import { useAuth } from '../../core/auth';
 import { formatDate, formatDecimal, label } from '../../core/navigation';
-import { Empty, PageHeading, Pager, SecondaryButton } from '../../ui/Shared';
+import { Empty, ErrorBanner, Icon, PageHeading, Pager, SecondaryButton } from '../../ui/Shared';
 import {
   AppLink,
   BackLink,
@@ -82,11 +85,17 @@ export function RatingContext({ rating, category }: { rating: Rating; category?:
       </div>
       <div>
         <dt>Охват</dt>
-        <dd>{rating.scope === 'OVERALL' ? 'Общий' : (category ?? 'По категории')}</dd>
+        <dd>
+          <FullText text={rating.scope === 'OVERALL' ? 'Общий' : (category ?? 'По категории')}>
+            {rating.scope === 'OVERALL' ? 'Общий' : (category ?? 'По категории')}
+          </FullText>
+        </dd>
       </div>
       <div>
         <dt>Методика</dt>
-        <dd>{rating.methodVersion}</dd>
+        <dd>
+          <FullText text={rating.methodVersion}>{rating.methodVersion}</FullText>
+        </dd>
       </div>
       <div>
         <dt>Заказы / сегменты</dt>
@@ -122,11 +131,34 @@ const selectionLabels: Record<string, string> = {
   OPEN_AT_PERIOD_START: 'Открыто на начало периода',
 };
 
+const loadUnits = (path: string) =>
+  allRows(path).then((rows) => new Map(rows.map((row) => [String(row.code), String(row.name)])));
+
+function SavedQuantity({
+  value,
+  unit,
+  units,
+}: {
+  value: number | null;
+  unit: string;
+  units?: Map<string, string>;
+}) {
+  const name = units?.get(unit) ?? unit;
+  const display = name?.toLocaleLowerCase('ru') === 'штука' ? 'шт.' : name;
+  const quantity = formatDecimal(value, 3);
+  return (
+    <FullText text={quantity + (name ? ' ' + name + ' · сохранённый код единицы ' + unit : '')}>
+      {quantity + (display ? ' ' + display : '')}
+    </FullText>
+  );
+}
+
 export function RatingResult({ id, go }: { id: string; go: Go }) {
   const { can } = useAuth();
   const { params, update } = useFilters();
   const detail = useRef<HTMLElement>(null);
   const read = useRead<Explanation>('/analytics/ratings/' + id);
+  const units = useRead('/catalog/units', loadUnits);
   const mode = criteria.some((c) => c.code === params.get('criterion'))
     ? params.get('criterion')!
     : 'ALL';
@@ -138,11 +170,11 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
   }
   if (!read.data)
     return (
-      <>
+      <div className="rating-result">
         <BackLink go={go} fallback="/ratings" />
         <PageHeading title="Результат рейтинга" />
         <ReadState read={read} />
-      </>
+      </div>
     );
   const { rating, supplierName, categoryName, expert, rules, reasons, segments } = read.data;
   const score = publishedScore(rating);
@@ -174,58 +206,93 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
   );
   const renderK1 = (row: Segment) => (
     <td>
-      {formatDecimal(row.input.deliveredOnTimeQty, 3)} {row.unit} ·{' '}
-      {scoreText(row.input.timelinessScore)}
+      <strong className="rating-input-score">{scoreText(row.input.timelinessScore)}</strong>
+      <span className="rating-input-quantity">
+        <SavedQuantity value={row.input.deliveredOnTimeQty} unit={row.unit} units={units.data} />
+      </span>
     </td>
   );
   const renderK2 = (row: Segment) => (
     <td>
-      {formatDecimal(row.input.fulfilledQty, 3)} {row.unit} ·{' '}
-      {scoreText(row.input.completenessScore)}
+      <strong className="rating-input-score">{scoreText(row.input.completenessScore)}</strong>
+      <span className="rating-input-quantity">
+        <SavedQuantity value={row.input.fulfilledQty} unit={row.unit} units={units.data} />
+      </span>
     </td>
   );
   const renderK3 = (row: Segment) => (
     <td>
-      {formatDecimal(row.input.qualityGoodQty, 3)} / {formatDecimal(row.input.qualityCheckedQty, 3)}{' '}
-      {row.unit} · {scoreText(row.input.qualityScore)}
+      <strong className="rating-input-score">{scoreText(row.input.qualityScore)}</strong>
+      <span className="rating-input-quantity">
+        <FullText
+          text={
+            'Годное / проверенное · ' +
+            formatDecimal(row.input.qualityGoodQty, 3) +
+            ' / ' +
+            formatDecimal(row.input.qualityCheckedQty, 3) +
+            (row.unit ? ' · сохранённый код единицы ' + row.unit : '')
+          }
+        >
+          {formatDecimal(row.input.qualityGoodQty, 3) +
+            ' / ' +
+            formatDecimal(row.input.qualityCheckedQty, 3) +
+            (row.unit ? ' ' + (units.data?.get(row.unit) ?? row.unit) : '')}
+        </FullText>
+      </span>
     </td>
   );
   return (
-    <>
+    <div className="rating-result">
       <BackLink go={go} fallback="/ratings" />
       <PageHeading
         title={supplierName}
         subtitle="Сохранённый результат рейтинга"
         action={
-          <div className="row wrap">
+          <div className="row wrap rating-actions">
             <AppLink go={go} to={profileUrl(rating.supplierId)}>
-              К поставщику
+              <Icon name="building" size={18} />К поставщику
             </AppLink>
             {can('PROCUREMENT_MANAGER') && (
-              <AppLink
-                go={go}
-                to={url('/operation/rating-calculate', {
-                  supplier: rating.supplierId,
-                  category: rating.categoryId,
-                })}
-              >
-                Рассчитать рейтинг
-              </AppLink>
+              <span className="rating-primary-action">
+                <AppLink
+                  go={go}
+                  to={url('/operation/rating-calculate', {
+                    supplier: rating.supplierId,
+                    category: rating.categoryId,
+                  })}
+                >
+                  <Icon name="chart" size={18} />
+                  Рассчитать рейтинг
+                </AppLink>
+              </span>
             )}
-            <SecondaryButton onClick={read.retry}>Обновить</SecondaryButton>
+            <SecondaryButton
+              disabled={read.loading}
+              onClick={() => {
+                read.retry();
+                units.retry();
+              }}
+            >
+              <Icon name="refresh" size={18} />
+              Обновить
+            </SecondaryButton>
           </div>
         }
       />
-      <section className="card analytics-panel">
+      <section className="card analytics-panel rating-summary">
         <div className="analytics-score">
           <strong>{scoreText(score)}</strong>
           {score != null && <span> / 100</span>}
           <ResultBadges state={rating.state} band={rating.band} />
         </div>
         <RatingContext rating={rating} category={categoryName} />
-        {score == null && <Reasons reasons={reasons} />}
+        {score == null && (
+          <div className="rating-reasons">
+            <Reasons reasons={reasons} />
+          </div>
+        )}
       </section>
-      <section className="card analytics-panel">
+      <section className="card analytics-panel rating-contributions">
         <h2>{score == null ? 'Доступные критерии' : 'Вклад критериев · 0–100'}</h2>
         {score != null && items.every((item) => item.contribution != null) && (
           <div className="analytics-stack" aria-label="Взвешенные вклады критериев">
@@ -242,7 +309,7 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
           </div>
         )}
         <div className="table-scroll">
-          <table>
+          <table className="rating-contribution-table">
             <thead>
               <tr>
                 <th scope="col">Критерий</th>
@@ -261,6 +328,11 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
                 <tr key={item.code}>
                   <th scope="row">
                     <button type="button" className="text-back" onClick={() => select(item.code)}>
+                      <span
+                        className="rating-criterion-key"
+                        style={{ backgroundColor: item.color }}
+                        aria-hidden="true"
+                      />
                       {item.code} · {item.title}
                     </button>
                   </th>
@@ -283,8 +355,11 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
           </p>
         )}
       </section>
-      <section ref={detail} tabIndex={-1} className="card analytics-panel">
-        <h2>Основания расчёта</h2>
+      <section ref={detail} tabIndex={-1} className="card analytics-panel rating-evidence">
+        <h2>
+          <Icon name="repeat" size={21} />
+          Основания расчёта
+        </h2>
         <div className="tab-row" aria-label="Детализация критерия">
           {[{ code: 'ALL', title: 'Все сегменты' }, ...criteria].map((c) => (
             <button
@@ -334,6 +409,7 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
             <p className="muted">
               В таблице сохранены входные данные расчёта. Ссылка открывает текущее состояние заказа.
             </p>
+            {Boolean(units.error) && <ErrorBanner error={units.error} onRetry={units.retry} />}
             {field && (
               <label className="analytics-inline">
                 Показать сегменты
@@ -351,7 +427,17 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
             {rows.length ? (
               <>
                 <div className="table-scroll">
-                  <table>
+                  <table className="rating-evidence-table">
+                    <colgroup>
+                      <col className="rating-col-order" />
+                      <col className="rating-col-product" />
+                      <col className="rating-col-plan" />
+                      <col className="rating-col-date" />
+                      <col className="rating-col-reason" />
+                      {(mode === 'ALL' || mode === 'K1') && <col className="rating-col-score" />}
+                      {(mode === 'ALL' || mode === 'K2') && <col className="rating-col-score" />}
+                      {(mode === 'ALL' || mode === 'K3') && <col className="rating-col-score" />}
+                    </colgroup>
                     <thead>
                       <tr>
                         <th scope="col">Заказ / сегмент</th>
@@ -374,25 +460,46 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
                       {rows.slice(page * 15, (page + 1) * 15).map((row) => (
                         <tr key={row.input.id}>
                           <th scope="row">
-                            <AppLink
-                              go={go}
-                              to={url('/orders/' + row.orderId, { back: currentUrl() })}
-                            >
-                              {row.orderNumber}
-                            </AppLink>
-                            <small className="analytics-subtext">{row.segmentKey}</small>
+                            <FullText text={row.orderNumber + ' · ' + row.segmentKey}>
+                              <AppLink
+                                go={go}
+                                to={url('/orders/' + row.orderId, { back: currentUrl() })}
+                              >
+                                {row.orderNumber}
+                              </AppLink>
+                            </FullText>
+                            <small className="analytics-subtext">
+                              <FullText text={row.segmentKey}>
+                                {row.segmentKey?.length > 16
+                                  ? row.segmentKey.slice(0, 8) + '…'
+                                  : row.segmentKey || '—'}
+                              </FullText>
+                            </small>
                           </th>
                           <td>
-                            {row.product}
-                            <small className="analytics-subtext">{row.category}</small>
+                            <FullText text={row.product || '—'}>{row.product || '—'}</FullText>
+                            <small className="analytics-subtext">
+                              <FullText text={row.category || '—'}>{row.category || '—'}</FullText>
+                            </small>
                           </td>
                           <td>
-                            {formatDecimal(row.input.orderedQty, 3)} {row.unit}
+                            <SavedQuantity
+                              value={row.input.orderedQty}
+                              unit={row.unit}
+                              units={units.data}
+                            />
                           </td>
                           <td>{formatDate(row.ratingDueOn)}</td>
                           <td>
-                            {selectionLabels[row.input.selectionReason] ??
-                              label(row.input.selectionReason)}
+                            <FullText
+                              text={
+                                selectionLabels[row.input.selectionReason] ??
+                                label(row.input.selectionReason)
+                              }
+                            >
+                              {selectionLabels[row.input.selectionReason] ??
+                                label(row.input.selectionReason)}
+                            </FullText>
                           </td>
                           {(mode === 'ALL' || mode === 'K1') && renderK1(row)}
                           {(mode === 'ALL' || mode === 'K2') && renderK2(row)}
@@ -415,6 +522,6 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
           </>
         )}
       </section>
-    </>
+    </div>
   );
 }
