@@ -6,7 +6,6 @@ import { ConfirmForm, Empty, PageHeading, Pager, SecondaryButton } from '../../u
 import {
   AppLink,
   BackLink,
-  Bar,
   currentUrl,
   dateTime,
   Metric,
@@ -18,7 +17,7 @@ import {
   type Go,
 } from './shared';
 
-type WorkItem = {
+export type WorkItem = {
   id: string;
   orderId: string | null;
   type: string;
@@ -74,7 +73,7 @@ const routes: Record<string, string> = {
   DELIVERY: '/deliveries',
   ACCEPTANCE: '/acceptances',
 };
-const workUrl = (kind: string, supplierId?: string, filter?: string) =>
+export const workUrl = (kind: string, supplierId?: string, filter?: string) =>
   url('/operations/work', { kind, supplierId, filter, back: currentUrl() });
 
 export function OperationsMetrics({
@@ -189,77 +188,6 @@ function WorkTable({ rows, kind, go }: { rows: WorkItem[]; kind: string; go: Go 
         </tbody>
       </table>
     </div>
-  );
-}
-
-export function OperationalDashboard({ go }: { go: Go }) {
-  const read = useRead<OperationsSummary>('/analytics/operations');
-  // The parent remounts this block on refresh.
-  if (!read.data) return <ReadState read={read} />;
-  const summary = read.data;
-  const max = Math.max(1, ...Object.values(summary.orderStates));
-  return (
-    <>
-      <p className="muted">
-        Бизнес-дата {formatDate(summary.businessDate)} · данные на {dateTime(summary.loadedAt)}
-      </p>
-      <OperationsMetrics summary={summary} go={go} />
-      <div className="analytics-grid">
-        <section className="card analytics-panel">
-          <h2>Заказы по статусам</h2>
-          <ul className="analytics-bars">
-            {Object.entries(summary.orderStates).map(([state, count]) => (
-              <li key={state}>
-                <AppLink go={go} to={workUrl('ORDERS', undefined, state)}>
-                  {label(state)}
-                </AppLink>
-                <Bar value={count} maximum={max} />
-                <strong>{count}</strong>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section className="card analytics-panel">
-          <h2>Требуют внимания</h2>
-          <ul className="analytics-legend">
-            {(
-              [
-                ['PENDING', summary.pending],
-                ['UNINSPECTED', summary.uninspected],
-                ['OVERDUE', summary.overdue],
-                ['CLAIMS', summary.openClaims],
-              ] as const
-            ).map(([kind, count]) => (
-              <li key={kind}>
-                <AppLink go={go} to={workUrl(kind)}>
-                  {lists[kind]} · {count}
-                </AppLink>
-              </li>
-            ))}
-          </ul>
-          {!!Object.keys(summary.pendingTypes).length && (
-            <ul className="analytics-legend">
-              {Object.entries(summary.pendingTypes).map(([type, count]) => (
-                <li key={type}>
-                  <AppLink go={go} to={workUrl('PENDING', undefined, type)}>
-                    {types[type]} · {count}
-                  </AppLink>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-      <section className="card analytics-panel">
-        <h2>Проблемные обязательства</h2>
-        <WorkTable rows={summary.urgent} kind="OVERDUE" go={go} />
-        {summary.overdue > summary.urgent.length && (
-          <AppLink go={go} to={workUrl('OVERDUE')}>
-            Открыть полный список
-          </AppLink>
-        )}
-      </section>
-    </>
   );
 }
 

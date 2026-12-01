@@ -20,6 +20,7 @@ const source = {
   'pages/Dashboard.tsx': read('pages/Dashboard.tsx'),
   'pages/Reports.tsx': read('pages/Reports.tsx'),
   'ui/Layout.tsx': read('ui/Layout.tsx'),
+  'pages/BusinessDashboard.tsx': read('pages/BusinessDashboard.tsx'),
   'pages/analytics/Operations.tsx': read('pages/analytics/Operations.tsx'),
   'pages/analytics/RatingResult.tsx': read('pages/analytics/RatingResult.tsx'),
   'App.tsx': read('App.tsx'),
@@ -44,7 +45,7 @@ for (const r of resources) {
   else if (r.detail)
     add('GET', r.endpoint + '/{id}', 'pages/Details.tsx', '`${resource.endpoint}/${id}`');
 }
-add('GET', '/dashboard', 'pages/analytics/Operations.tsx', "'/analytics/operations'");
+add('GET', '/dashboard', 'pages/BusinessDashboard.tsx', "'/analytics/operations'");
 add('GET', '/admin/dashboard', 'pages/Dashboard.tsx', "'/admin/dashboard'");
 add('GET', '/reports/suppliers', 'pages/Reports.tsx', "'/reports/suppliers'");
 add('GET', '/reports/suppliers.xlsx', 'pages/Reports.tsx', "'/reports/suppliers.xlsx'");

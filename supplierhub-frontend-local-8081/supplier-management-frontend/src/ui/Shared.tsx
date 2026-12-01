@@ -7,6 +7,19 @@ import type { JsonRecord } from '../core/types';
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, ReactNode> = {
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M7 3v4m10-4v4M3 11h18M7 15h2m4 0h2" />
+      </>
+    ),
+    lightning: <path d="m13 2-9 12h7l-1 8 10-13h-8l1-7Z" />,
     grid: (
       <>
         <rect x="3" y="3" width="7" height="7" rx="1" />
