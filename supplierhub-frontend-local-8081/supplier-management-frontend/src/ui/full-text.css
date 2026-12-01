@@ -1,0 +1,24 @@
+.full-text,
+.full-text > a {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: inherit;
+}
+.full-text-tooltip {
+  position: fixed;
+  z-index: 100;
+  max-width: min(320px, calc(100vw - 16px));
+  transform: translateY(-100%);
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: #19283e;
+  color: white;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 3px 12px #19283e22;
+}

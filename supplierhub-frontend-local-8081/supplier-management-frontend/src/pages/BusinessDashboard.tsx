@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
+import { FullText } from '../ui/FullText';
 import { api } from '../core/api';
 import { allRows } from '../core/data';
 import { useAuth } from '../core/auth';
@@ -19,54 +19,6 @@ const pendingTypes = [
 ] as const;
 const loadUnits = (path: string) =>
   allRows(path).then((rows) => new Map(rows.map((row) => [String(row.code), String(row.name)])));
-
-function FullText({ text, children }: { text: string; children: ReactNode }) {
-  const id = useId();
-  const anchor = useRef<HTMLSpanElement>(null);
-  const [position, setPosition] = useState<{ left: number; top: number }>();
-  const close = () => setPosition(undefined);
-  function show() {
-    const box = anchor.current?.getBoundingClientRect();
-    if (box)
-      setPosition({
-        left: Math.max(8, Math.min(box.left, window.innerWidth - 328)),
-        top: box.top - 8,
-      });
-  }
-  useEffect(() => {
-    if (!position) return;
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [position]);
-  return (
-    <span
-      ref={anchor}
-      className="dashboard-fulltext"
-      tabIndex={typeof children === 'string' ? 0 : undefined}
-      aria-describedby={position ? id : undefined}
-      onFocus={show}
-      onBlur={close}
-      onMouseEnter={show}
-      onMouseLeave={close}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') close();
-      }}
-    >
-      {children}
-      {position &&
-        createPortal(
-          <span role="tooltip" id={id} className="dashboard-tooltip" style={position}>
-            {text}
-          </span>,
-          document.body,
-        )}
-    </span>
-  );
-}
 
 function OverdueTable({
   rows,
