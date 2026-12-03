@@ -32,7 +32,7 @@ bash tools/generate-local-keys.sh  # однократная генерация 3
 docker compose up -d postgres
 
 # 3. Установить переменные окружения (НЕ используйте этот пароль в публичном окружении):
-export DB_URL='jdbc:postgresql://localhost:5432/supplier_management'
+export DB_URL='jdbc:postgresql://localhost:5433/supplier_management'
 export DB_USER=supplier
 export DB_PASSWORD=supplier_local
 export BOOTSTRAP_ADMIN_LOGIN=admin
@@ -51,15 +51,15 @@ mvn spring-boot:run
 
 Первый запуск с пустой БД требует `BOOTSTRAP_ADMIN_LOGIN` и `BOOTSTRAP_ADMIN_PASSWORD`; без них загрузка не завершится. Создание администратора выполняется единожды, если нет пользователей. После первого запуска bootstrap-переменные можно убрать из окружения. **Нет публичной регистрации**: остальные учётные записи создаёт администратор через REST.
 
-Проверка работоспособности: `GET http://localhost:8081/actuator/health`. Для получения access-токена выполните:
+Проверка работоспособности: `GET http://localhost:8082/actuator/health`. Для получения access-токена выполните:
 
 ```bash
-curl -s -X POST http://localhost:8081/api/v1/auth/login \
+curl -s -X POST http://localhost:8082/api/v1/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"login":"admin","password":"ВАШ_РЕАЛЬНЫЙ_ПАРОЛЬ"}'
 ```
 
-Токены возвращаются в JSON (`accessToken`, `refreshToken`, `tokenType`, `expiresInSeconds`). Остальные защищённые запросы требуют `Authorization: Bearer <accessToken>`. Пример: `curl -H 'Authorization: Bearer <accessToken>' http://localhost:8080/api/v1/auth/me`. В `/auth/me` возвращаются профиль и действующие роли. OpenAPI-файл также доступен после авторизации по `/openapi.json`.
+Токены возвращаются в JSON (`accessToken`, `refreshToken`, `tokenType`, `expiresInSeconds`). Остальные защищённые запросы требуют `Authorization: Bearer <accessToken>`. Пример: `curl -H 'Authorization: Bearer <accessToken>' http://localhost:8082/api/v1/auth/me`. В `/auth/me` возвращаются профиль и действующие роли. OpenAPI-файл также доступен после авторизации по `/openapi.json`.
 
 ## Защита и полномочия
 
@@ -79,6 +79,8 @@ curl -s -X POST http://localhost:8081/api/v1/auth/login \
 ```
 
 Они проверяют соответствие Entity/DDL, компилируют Java с **локальными имитациями API сторонних библиотек**, запускают 16 автономных расчётных проверок, валидируют OpenAPI и реально создают/читают XLSX. Эти проверки **не доказывают**, что Spring Boot/Hibernate запускается в PostgreSQL.
+
+`python3 tools/verify_services_offline.py` сохранён как совместимая точка входа в общую Java-проверку `verify_api_offline.py`: оба запуска используют одинаковые заглушки и выполняют `PurePolicyChecks`.
 
 `mvn clean verify` должен выполнить настоящий `JwtTokenTest`, `SchemaJpaIT`, `ServiceWorkflowIT` и `ApiSecurityWorkflowIT` (реальный HTTP → Security → Service → JPA → PostgreSQL через Testcontainers). До успешного завершения этих тестов и устранения всех дефектов полноценная работоспособность backend **не подтверждена**.
 

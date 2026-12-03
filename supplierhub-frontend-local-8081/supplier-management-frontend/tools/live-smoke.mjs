@@ -3,7 +3,7 @@
  * This file is deliberately not executed in offline CI: it requires the live server/DB. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-const base = (process.env.SMOKE_API_BASE || 'http://localhost:8081/api/v1').replace(/\/$/, '');
+const base = (process.env.SMOKE_API_BASE || 'http://localhost:8082/api/v1').replace(/\/$/, '');
 const loginName = process.env.SMOKE_ADMIN_LOGIN || '';
 const password = process.env.SMOKE_ADMIN_PASSWORD || '';
 if (!loginName || !password) {
