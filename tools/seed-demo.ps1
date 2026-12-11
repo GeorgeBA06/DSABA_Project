@@ -1,4 +1,4 @@
-# Run from PowerShell with Python 3.9+ installed.
+# Load the procurement dataset through the API. Requires Python 3.9+.
 param(
     [string]$ApiUrl = 'http://127.0.0.1:8082/api/v1',
     [string]$AdminLogin = 'admin',
@@ -7,6 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $scriptArguments = @(
+    '-B',
     (Join-Path $PSScriptRoot 'seed-demo.py'),
     '--api', $ApiUrl,
     '--admin-login', $AdminLogin
