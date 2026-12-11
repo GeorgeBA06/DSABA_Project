@@ -1,11 +1,14 @@
 .analytics-link {
   color: #2358a0;
+  text-decoration: underline;
+  text-decoration-color: #9ab2cf;
   text-underline-offset: 0.18em;
   overflow-wrap: anywhere;
 }
 
 .analytics-link:hover {
   color: #16417d;
+  text-decoration-color: currentColor;
 }
 
 .analytics-panel {
@@ -270,9 +273,20 @@ button.analytics-metric:hover {
 .analytics-history {
   max-height: 175px;
   overflow: auto;
+  display: grid;
+  gap: 6px;
+  padding: 3px;
+}
+
+.analytics-history button {
+  display: block;
+  width: 100%;
+  text-align: left;
 }
 
 .analytics-history button[aria-pressed='true'] {
+  background: #e9f1ff;
+  border-color: #9fbdec;
   font-weight: 700;
 }
 
@@ -283,5 +297,10 @@ button.analytics-metric:hover {
 @media (max-width: 900px) {
   .analytics-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .analytics-filters > label {
+    flex-basis: 100%;
   }
 }

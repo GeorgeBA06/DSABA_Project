@@ -296,13 +296,11 @@ export function BusinessDashboard({ go, onRefresh }: { go: Go; onRefresh?: () =>
             {Boolean(units.error) && (
               <p className="dashboard-unit-warning">
                 Названия единиц временно недоступны. Показаны сохранённые коды.{' '}
-                <button type="button" onClick={units.retry}>
-                  Повторить
-                </button>
+                <SecondaryButton onClick={units.retry}>Повторить</SecondaryButton>
               </p>
             )}
             {summary.overdue > summary.urgent.length && (
-              <AppLink go={go} to={workUrl('OVERDUE')}>
+              <AppLink go={go} to={workUrl('OVERDUE')} appearance="secondary">
                 Открыть полный список
               </AppLink>
             )}

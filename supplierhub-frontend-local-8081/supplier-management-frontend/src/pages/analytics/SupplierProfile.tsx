@@ -136,12 +136,24 @@ export function SupplierProfile({ id, go }: { id: string; go: Go }) {
           </label>
           <AppLink
             go={go}
-            to={url('/analytics/compare', { ids: id, category, back: currentUrl() })}
+            appearance="secondary"
+            to={url('/analytics/compare', {
+              ids: id,
+              category,
+              back: currentUrl(),
+            })}
           >
             Добавить к сравнению
           </AppLink>
           {can('PROCUREMENT_MANAGER') && (
-            <AppLink go={go} to={url('/operation/rating-calculate', { supplier: id, category })}>
+            <AppLink
+              go={go}
+              appearance="primary"
+              to={url('/operation/rating-calculate', {
+                supplier: id,
+                category,
+              })}
+            >
               Рассчитать рейтинг
             </AppLink>
           )}
@@ -162,7 +174,7 @@ export function SupplierProfile({ id, go }: { id: string; go: Go }) {
                 ? '—'
                 : `${delta > 0 ? '+' : ''}${scoreText(delta)} к расчёту от ${dateTime(previous?.createdAt)}`}
             </p>
-            <AppLink go={go} to={ratingUrl(selected.id)}>
+            <AppLink go={go} to={ratingUrl(selected.id)} appearance="secondary">
               Подробнее о расчёте
             </AppLink>
             {!explanation.data && <ReadState read={explanation} />}
@@ -259,7 +271,7 @@ export function SupplierProfile({ id, go }: { id: string; go: Go }) {
                   <li key={r.id}>
                     <button
                       type="button"
-                      className="text-back"
+                      className="btn btn-secondary"
                       aria-pressed={selected.id === r.id}
                       onClick={() => update({ snapshot: r.id })}
                     >

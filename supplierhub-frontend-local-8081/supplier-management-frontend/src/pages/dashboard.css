@@ -284,14 +284,6 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.business-dashboard .btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  font-size: 13px;
-}
 .business-dashboard .dashboard-refresh-status {
   display: block;
   color: var(--muted);
@@ -368,18 +360,4 @@
   color: var(--text);
   font-size: 13px;
   background: transparent;
-}
-
-@media (max-width: 380px) {
-  .app-main:has(.business-dashboard) .topbar-location {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .app-main:has(.business-dashboard) .topbar-right {
-    gap: 5px;
-  }
-  .app-main:has(.business-dashboard) .topbar-right .btn-secondary {
-    padding-inline: 8px;
-    font-size: 12px;
-  }
 }

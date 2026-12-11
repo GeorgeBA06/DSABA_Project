@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, MouseEvent } from 'react';
 import { resources } from '../core/resources';
 const nestedResourceIds = new Set([
@@ -25,12 +25,35 @@ export function AppLayout({
 }) {
   const { current, logout, can } = useAuth();
   const [mobileMenu, setMobileMenu] = useState(false);
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  function closeMenu() {
+    setMobileMenu(false);
+    window.requestAnimationFrame(() => menuToggle.current?.focus());
+  }
+  useEffect(() => {
+    if (!mobileMenu) return;
+    menuClose.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu();
+    };
+    const desktop = window.matchMedia('(min-width: 901px)');
+    const resize = () => {
+      if (desktop.matches) setMobileMenu(false);
+    };
+    window.addEventListener('keydown', escape);
+    desktop.addEventListener('change', resize);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      desktop.removeEventListener('change', resize);
+    };
+  }, [mobileMenu]);
   const link = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)
       return;
     event.preventDefault();
     go(href);
-    setMobileMenu(false);
+    if (mobileMenu) closeMenu();
   };
   const sections = [
     {
@@ -73,8 +96,8 @@ export function AppLayout({
   ].filter((section) => section.entries.length);
   return (
     <div className="app-shell">
-      {mobileMenu && <div className="mobile-backdrop" onClick={() => setMobileMenu(false)} />}
-      <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
+      {mobileMenu && <div className="mobile-backdrop" onClick={closeMenu} />}
+      <aside id="main-sidebar" className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
         <div className="brand">
           <div className="brand-symbol">
             <Icon name="package" size={22} />
@@ -83,6 +106,15 @@ export function AppLayout({
             <strong>SupplierHub</strong>
             <small>Управление поставщиками</small>
           </div>
+          <button
+            type="button"
+            ref={menuClose}
+            className="icon-button mobile-menu-close"
+            aria-label="Закрыть меню"
+            onClick={closeMenu}
+          >
+            <Icon name="close" />
+          </button>
         </div>
         <nav className="sidebar-nav" aria-label="Основное меню">
           {sections.map((section) => (
@@ -93,6 +125,7 @@ export function AppLayout({
                   key={entry.id}
                   href={entry.url}
                   className={`nav-item ${path === entry.url || path.startsWith(entry.url + '/') ? 'nav-active' : ''}`}
+                  aria-current={path === entry.url ? 'page' : undefined}
                   onClick={link(entry.url)}
                 >
                   <Icon name={entry.icon} size={18} />
@@ -112,16 +145,23 @@ export function AppLayout({
           </div>
         </div>
       </aside>
-      <div className="app-main">
+      <div className="app-main" inert={mobileMenu || undefined}>
         <header className="topbar">
           <button
             className="icon-button mobile-toggle"
+            type="button"
+            ref={menuToggle}
             aria-label="Открыть меню"
+            aria-controls="main-sidebar"
+            aria-expanded={mobileMenu}
             onClick={() => setMobileMenu(true)}
           >
             <Icon name="menu" />
           </button>
-          <div className="topbar-location">Система управления поставщиками</div>
+          <div className="topbar-location">
+            <span className="topbar-description">Система управления поставщиками</span>
+            <span className="topbar-brand">SupplierHub</span>
+          </div>
           <div className="topbar-right">
             <div className="current-account">
               <span className="user-avatar">

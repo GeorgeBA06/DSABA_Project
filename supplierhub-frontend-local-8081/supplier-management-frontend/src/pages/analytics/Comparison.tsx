@@ -1,5 +1,5 @@
 import { formatDate, label } from '../../core/navigation';
-import { Empty, PageHeading, SecondaryButton } from '../../ui/Shared';
+import { Empty, PageHeading, SearchInput, SecondaryButton } from '../../ui/Shared';
 import {
   AppLink,
   BackLink,
@@ -96,11 +96,10 @@ export function Comparison({ go }: { go: Go }) {
           <div className="analytics-filters">
             <label>
               Поиск по названию
-              <input
-                className="input"
-                type="search"
+              <SearchInput
                 value={search}
-                onChange={(e) => update({ q: e.target.value })}
+                placeholder="Название поставщика"
+                onChange={(value) => update({ q: value })}
               />
             </label>
             <label>
@@ -113,7 +112,13 @@ export function Comparison({ go }: { go: Go }) {
                   if (e.target.value) setIds([...validIds, e.target.value]);
                 }}
               >
-                <option value="">Добавить поставщика</option>
+                <option value="">
+                  {validIds.length >= 4
+                    ? 'Выбрано 4 поставщика'
+                    : options.length
+                      ? 'Добавить поставщика'
+                      : 'Нет совпадений'}
+                </option>
                 {options.map((p) => (
                   <option key={p.supplierId} value={p.supplierId}>
                     {p.name}

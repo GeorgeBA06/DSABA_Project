@@ -604,6 +604,7 @@ export function Details({
               <section className="card analytics-panel">
                 <AppLink
                   go={go}
+                  appearance="secondary"
                   to={url('/operations/work', {
                     kind: resourceId === 'orders' ? 'DELIVERIES' : 'ACCEPTANCES',
                     filter: id,

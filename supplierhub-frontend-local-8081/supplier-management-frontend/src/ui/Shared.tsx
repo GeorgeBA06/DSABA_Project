@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, FormEvent } from 'react';
 import { api } from '../core/api';
 import { formatDate, formatDecimal, label, shortId } from '../core/navigation';
@@ -328,6 +328,31 @@ export function TextInput({
     />
   );
 }
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  label?: string;
+}) {
+  return (
+    <span className="search-control">
+      <Icon name="search" size={17} />
+      <input
+        className="input"
+        type="search"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </span>
+  );
+}
 export function SelectInput({
   name,
   value,
@@ -351,7 +376,9 @@ export function SelectInput({
       onChange={(e) => onChange(e.target.value)}
       required={required}
     >
-      <option value="">{placeholder}</option>
+      <option value="" disabled={required}>
+        {placeholder}
+      </option>
       {items.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -360,14 +387,37 @@ export function SelectInput({
     </select>
   );
 }
+function formatCell(value: unknown, format: Column['format']): ReactNode {
+  switch (format) {
+    case 'status':
+      return <Badge value={value} />;
+    case 'date':
+      return formatDate(value);
+    case 'decimal':
+      return formatDecimal(value);
+    case 'id':
+      return (
+        <code className="short-id" title={String(value ?? '')}>
+          {shortId(value)}
+        </code>
+      );
+    default:
+      return label(value);
+  }
+}
+
 export function DataTable({
   columns,
   rows,
+  renderAction,
+  renderRecord,
   onRow,
   emptyText = 'Записей нет',
 }: {
   columns: Column[];
   rows: JsonRecord[];
+  renderAction?: (row: JsonRecord) => ReactNode;
+  renderRecord?: (row: JsonRecord, name: ReactNode) => ReactNode;
   onRow?: (row: JsonRecord) => void;
   emptyText?: string;
 }) {
@@ -378,38 +428,43 @@ export function DataTable({
         <thead>
           <tr>
             {columns.map((c) => (
-              <th key={c.key}>{c.title}</th>
+              <th key={c.key} scope="col">
+                {c.title}
+              </th>
             ))}
+            {renderAction && (
+              <th className="table-action" scope="col">
+                Действие
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, i) => (
             <tr
               key={String(row.id ?? i)}
-              tabIndex={onRow ? 0 : undefined}
-              className={onRow ? 'clickable' : ''}
-              onClick={() => onRow?.(row)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onRow?.(row);
-              }}
+              className={onRow ? 'clickable' : undefined}
+              onClick={
+                onRow
+                  ? (event) => {
+                      if (
+                        !(event.target as Element).closest('a, button') &&
+                        !window.getSelection()?.toString()
+                      )
+                        onRow(row);
+                    }
+                  : undefined
+              }
             >
-              {columns.map((col) => (
-                <td key={col.key}>
-                  {col.format === 'status' ? (
-                    <Badge value={row[col.key]} />
-                  ) : col.format === 'date' ? (
-                    formatDate(row[col.key])
-                  ) : col.format === 'decimal' ? (
-                    formatDecimal(row[col.key])
-                  ) : col.format === 'id' ? (
-                    <code className="short-id" title={String(row[col.key] ?? '')}>
-                      {shortId(row[col.key])}
-                    </code>
-                  ) : (
-                    label(row[col.key])
-                  )}
-                </td>
-              ))}
+              {columns.map((col, column) => {
+                const value = formatCell(row[col.key], col.format);
+                return (
+                  <td key={col.key}>
+                    {column === 0 && renderRecord ? renderRecord(row, value) : value}
+                  </td>
+                );
+              })}
+              {renderAction && <td className="table-action">{renderAction(row)}</td>}
             </tr>
           ))}
         </tbody>
@@ -429,20 +484,20 @@ export function Pager({
   onChange: (page: number) => void;
 }) {
   return (
-    <div className="pager">
+    <nav className="pager" aria-label="Страницы списка">
       <span className="muted">Всего записей: {totalElements}</span>
-      <div className="row">
+      <div className="row wrap">
         <SecondaryButton disabled={page <= 0} onClick={() => onChange(page - 1)}>
           Назад
         </SecondaryButton>
-        <span>
+        <span aria-live="polite">
           {page + 1} / {Math.max(1, totalPages)}
         </span>
         <SecondaryButton disabled={page + 1 >= totalPages} onClick={() => onChange(page + 1)}>
           Вперёд
         </SecondaryButton>
       </div>
-    </div>
+    </nav>
   );
 }
 export function usePageData<T>(path: string, page: number, version: number = 0) {
@@ -482,6 +537,61 @@ export function Loading() {
     </div>
   );
 }
+export function Dialog({
+  title,
+  onClose,
+  busy = false,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="modal"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) onClose();
+      }}
+      onClick={(event) => {
+        if (busy || event.target !== event.currentTarget) return;
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < left ||
+          event.clientX > right ||
+          event.clientY < top ||
+          event.clientY > bottom
+        )
+          onClose();
+      }}
+    >
+      <header className="modal-title">
+        <h2>{title}</h2>
+        <button
+          type="button"
+          className="icon-button"
+          disabled={busy}
+          onClick={onClose}
+          aria-label="Закрыть"
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  );
+}
 export function ConfirmForm({
   title,
   description,
@@ -502,6 +612,7 @@ export function ConfirmForm({
   const [error, setError] = useState<unknown>(null);
   const handle = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -514,40 +625,29 @@ export function ConfirmForm({
     }
   };
   return (
-    <div
-      className="modal-backdrop"
-      role="presentation"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <section className="modal" role="dialog" aria-modal="true" aria-label={title}>
-        <header className="modal-title">
-          <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label="Закрыть">
-            <Icon name="close" />
-          </button>
-        </header>
-        {description && <p className="muted">{description}</p>}
-        <form onSubmit={handle}>
-          <Field label={commentLabel}>
-            <textarea
-              className="input"
-              rows={3}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              required={requireComment}
-            />
-          </Field>
-          <ErrorBanner error={error} />
-          <div className="modal-footer">
-            <SecondaryButton onClick={onClose}>Отмена</SecondaryButton>
-            <PrimaryButton type="submit" busy={busy}>
-              Подтвердить
-            </PrimaryButton>
-          </div>
-        </form>
-      </section>
-    </div>
+    <Dialog title={title} onClose={onClose} busy={busy}>
+      {description && <p className="muted">{description}</p>}
+      <form onSubmit={handle}>
+        <Field label={commentLabel}>
+          <textarea
+            className="input"
+            rows={3}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            required={requireComment}
+            autoFocus
+          />
+        </Field>
+        <ErrorBanner error={error} />
+        <div className="modal-footer">
+          <SecondaryButton onClick={onClose} disabled={busy}>
+            Отмена
+          </SecondaryButton>
+          <PrimaryButton type="submit" busy={busy}>
+            Подтвердить
+          </PrimaryButton>
+        </div>
+      </form>
+    </Dialog>
   );
 }

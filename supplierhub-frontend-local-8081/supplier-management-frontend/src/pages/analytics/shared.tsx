@@ -139,13 +139,25 @@ export function BackLink({ go, fallback }: { go: Go; fallback: string }) {
   const target =
     resolved?.origin === window.location.origin ? resolved.pathname + resolved.search : fallback;
   return (
-    <AppLink go={go} to={target}>
+    <AppLink go={go} to={target} appearance="secondary" className="back-action">
       ← Назад
     </AppLink>
   );
 }
 
-export function AppLink({ go, to, children }: { go: Go; to: string; children: ReactNode }) {
+export function AppLink({
+  go,
+  to,
+  children,
+  appearance,
+  className = '',
+}: {
+  go: Go;
+  to: string;
+  children: ReactNode;
+  appearance?: 'primary' | 'secondary';
+  className?: string;
+}) {
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
       return;
@@ -153,7 +165,11 @@ export function AppLink({ go, to, children }: { go: Go; to: string; children: Re
     go(to);
   }
   return (
-    <a className="analytics-link" href={to} onClick={follow}>
+    <a
+      className={appearance ? `btn btn-${appearance} ${className}` : className || 'analytics-link'}
+      href={to}
+      onClick={follow}
+    >
       {children}
     </a>
   );

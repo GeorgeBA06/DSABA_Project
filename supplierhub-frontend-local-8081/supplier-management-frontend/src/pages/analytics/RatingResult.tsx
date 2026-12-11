@@ -249,22 +249,21 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
         subtitle="Сохранённый результат рейтинга"
         action={
           <div className="row wrap rating-actions">
-            <AppLink go={go} to={profileUrl(rating.supplierId)}>
+            <AppLink go={go} to={profileUrl(rating.supplierId)} appearance="secondary">
               <Icon name="building" size={18} />К поставщику
             </AppLink>
             {can('PROCUREMENT_MANAGER') && (
-              <span className="rating-primary-action">
-                <AppLink
-                  go={go}
-                  to={url('/operation/rating-calculate', {
-                    supplier: rating.supplierId,
-                    category: rating.categoryId,
-                  })}
-                >
-                  <Icon name="chart" size={18} />
-                  Рассчитать рейтинг
-                </AppLink>
-              </span>
+              <AppLink
+                go={go}
+                appearance="primary"
+                to={url('/operation/rating-calculate', {
+                  supplier: rating.supplierId,
+                  category: rating.categoryId,
+                })}
+              >
+                <Icon name="chart" size={18} />
+                Рассчитать рейтинг
+              </AppLink>
             )}
             <SecondaryButton
               disabled={read.loading}
@@ -327,7 +326,11 @@ export function RatingResult({ id, go }: { id: string; go: Go }) {
               {items.map((item) => (
                 <tr key={item.code}>
                   <th scope="row">
-                    <button type="button" className="text-back" onClick={() => select(item.code)}>
+                    <button
+                      type="button"
+                      className="rating-criterion-action"
+                      onClick={() => select(item.code)}
+                    >
                       <span
                         className="rating-criterion-key"
                         style={{ backgroundColor: item.color }}

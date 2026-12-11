@@ -38,31 +38,6 @@
   font-size: 12px;
   margin-right: 6px;
 }
-.portfolio-page .btn {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  font-size: 13px;
-}
-.portfolio-page .tab-row {
-  border: 0;
-  gap: 0;
-  margin-bottom: 14px;
-}
-.portfolio-page .tab-row .tab {
-  min-width: 100px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: white;
-  padding: 10px 20px;
-}
-.portfolio-page .tab-row .tab.selected {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: white;
-}
 .portfolio-page .card {
   box-shadow: none;
 }
@@ -81,24 +56,7 @@
   font-weight: 600;
 }
 .portfolio-page .input {
-  height: 38px;
   min-width: 0;
-  font-size: 13px;
-}
-.portfolio-page .portfolio-search {
-  position: relative;
-  display: block;
-}
-.portfolio-page .portfolio-search > svg {
-  position: absolute;
-  top: 11px;
-  left: 11px;
-  color: var(--muted);
-  pointer-events: none;
-}
-.portfolio-page .portfolio-search input {
-  padding-left: 35px;
-  width: 100%;
 }
 .portfolio-page .portfolio-kpis {
   display: grid;
@@ -271,9 +229,9 @@
 }
 .portfolio-page .portfolio-table-header label {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
 }
 .portfolio-page .portfolio-table-header small {
   flex-basis: 100%;
@@ -295,7 +253,7 @@
 .portfolio-page .portfolio-table thead th {
   background: #f1f4f8;
   font-size: 12px;
-  white-space: nowrap;
+  white-space: normal;
   font-weight: 600;
 }
 .portfolio-page .portfolio-table tbody th {
@@ -324,31 +282,32 @@
 .portfolio-page .portfolio-table .row.wrap {
   gap: 5px;
 }
-.portfolio-page .portfolio-table td > a {
-  display: inline-block;
-  margin-top: 4px;
+.portfolio-page .portfolio-table td > .btn {
+  min-height: 34px;
+  margin-top: 6px;
+  padding: 6px 10px;
   font-size: 12px;
 }
 .portfolio-page .portfolio-col-choice {
   width: 48px;
 }
 .portfolio-page .portfolio-col-name {
-  width: 28%;
+  width: 25%;
 }
 .portfolio-page .portfolio-col-status {
-  width: 11%;
+  width: 13%;
 }
 .portfolio-page .portfolio-col-score {
   width: 7%;
 }
 .portfolio-page .portfolio-col-result {
-  width: 22%;
+  width: 23%;
 }
 .portfolio-page .portfolio-col-date {
   width: 16%;
 }
 .portfolio-page .portfolio-col-volume {
-  width: 12%;
+  width: auto;
 }
 @media (max-width: 1380px) {
   .portfolio-page .portfolio-distribution {
@@ -416,16 +375,5 @@
 @media (max-width: 380px) {
   .portfolio-page .portfolio-kpis {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .app-main:has(.portfolio-page) .topbar-location {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .app-main:has(.portfolio-page) .topbar-right {
-    gap: 5px;
-  }
-  .app-main:has(.portfolio-page) .topbar-right .btn-secondary {
-    padding-inline: 8px;
-    font-size: 12px;
   }
 }

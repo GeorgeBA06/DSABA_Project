@@ -6,17 +6,54 @@ import type { JsonRecord } from '../core/types';
 import {
   ConfirmForm,
   DataTable,
+  Dialog,
   ErrorBanner,
   Icon,
   Loading,
   PageHeading,
   Pager,
   PrimaryButton,
+  SearchInput,
   SecondaryButton,
   usePageData,
 } from '../ui/Shared';
 import { label } from '../core/navigation';
 import { canDecide } from '../core/data';
+import { AppLink } from './analytics/shared';
+
+const registrySections = [
+  {
+    label: 'Поставщики и согласования',
+    links: [
+      { id: 'suppliers', name: 'Поставщики' },
+      { id: 'status-requests', name: 'Заявки на изменение статуса' },
+    ],
+  },
+  {
+    label: 'Каталог',
+    links: [
+      { id: 'products', name: 'Товары' },
+      { id: 'categories', name: 'Категории' },
+      { id: 'units', name: 'Единицы измерения' },
+    ],
+  },
+  {
+    label: 'Исполнение закупок',
+    links: [
+      { id: 'deliveries', name: 'Поступления' },
+      { id: 'acceptances', name: 'Приёмки' },
+      { id: 'returns', name: 'Возвраты' },
+      { id: 'corrections', name: 'Исправления' },
+    ],
+  },
+  {
+    label: 'Рейтинги и оценки',
+    links: [
+      { id: 'ratings', name: 'Рейтинги' },
+      { id: 'assessments', name: 'Экспертные оценки' },
+    ],
+  },
+];
 
 export function Registry({ id, go }: { id: string; go: (path: string) => void }) {
   const resource = findResource(id);
@@ -24,17 +61,25 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
   const [page, setPage] = useState(0);
   const [version, setVersion] = useState(0);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [review, setReview] = useState<JsonRecord | null>(null);
   const [reviewApprove, setReviewApprove] = useState<boolean | null>(null);
-  useEffect(() => {
-    setPage(0);
-    setSearch('');
-  }, [id]);
   const supportsSearch = id === 'suppliers';
+  const query = search.trim();
+  const normalizedQuery = query.toLocaleLowerCase('ru');
+  const section = registrySections.find(({ links }) => links.some((link) => link.id === id));
+  useEffect(() => {
+    if (!supportsSearch || query === submittedSearch) return;
+    const timer = window.setTimeout(() => {
+      setPage(0);
+      setSubmittedSearch(query);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [query, submittedSearch, supportsSearch]);
   const path = useMemo(
     () =>
-      `${resource?.endpoint || ''}${supportsSearch && search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ''}`,
-    [resource?.endpoint, search, supportsSearch],
+      `${resource?.endpoint || ''}${supportsSearch && submittedSearch ? `?search=${encodeURIComponent(submittedSearch)}` : ''}`,
+    [resource?.endpoint, submittedSearch, supportsSearch],
   );
   const { data, busy, error } = usePageData<JsonRecord>(path, page, version);
   if (!resource || !can(...resource.access))
@@ -43,11 +88,13 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
     ? data?.items || []
     : (data?.items || []).filter(
         (row) =>
-          search.trim() === '' ||
+          query === '' ||
           Object.values(row).some(
             (value) =>
-              typeof value === 'string' &&
-              value.toLocaleLowerCase('ru').includes(search.toLocaleLowerCase('ru')),
+              (typeof value === 'string' || typeof value === 'number') &&
+              [value, label(value)].some((text) =>
+                String(text).toLocaleLowerCase('ru').includes(normalizedQuery),
+              ),
           ),
       );
   return (
@@ -84,73 +131,31 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
           </div>
         }
       />
-      {['suppliers', 'status-requests'].includes(id) && (
-        <div className="tab-row">
-          {[
-            { id: 'suppliers', name: 'Поставщики' },
-            { id: 'status-requests', name: 'Заявки на изменение статуса' },
-          ].map((tab) => (
+      {section && (
+        <nav className="tab-row" aria-label={section.label}>
+          {section.links.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               className={`tab ${tab.id === id ? 'selected' : ''}`}
+              aria-current={tab.id === id ? 'page' : undefined}
               onClick={() => go(`/${tab.id}`)}
             >
               {tab.name}
             </button>
           ))}
-        </div>
-      )}
-      {['products', 'categories', 'units'].includes(id) && (
-        <div className="tab-row">
-          {[
-            { id: 'products', name: 'Товары' },
-            { id: 'categories', name: 'Категории' },
-            { id: 'units', name: 'Единицы измерения' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              className={`tab ${tab.id === id ? 'selected' : ''}`}
-              onClick={() => go(`/${tab.id}`)}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
-      )}
-      {['deliveries', 'acceptances', 'returns', 'corrections'].includes(id) && (
-        <div className="tab-row">
-          {[
-            { id: 'deliveries', name: 'Поступления' },
-            { id: 'acceptances', name: 'Приёмки' },
-            { id: 'returns', name: 'Возвраты' },
-            { id: 'corrections', name: 'Исправления' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              className={`tab ${tab.id === id ? 'selected' : ''}`}
-              onClick={() => go(`/${tab.id}`)}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
+        </nav>
       )}
       <section className="card registry-card">
         <div className="toolbar">
-          <div className="search-field">
-            <Icon name="search" size={18} />
-            <input
-              aria-label="Поиск"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-              placeholder={supportsSearch ? 'Поиск поставщика' : 'Поиск на текущей странице'}
-            />
-          </div>
+          <SearchInput
+            label={supportsSearch ? 'Поиск поставщика' : 'Поиск на текущей странице'}
+            value={search}
+            onChange={setSearch}
+            placeholder={supportsSearch ? 'Поиск по названию' : 'Поиск на текущей странице'}
+          />
           <span className="muted toolbar-hint">
-            {supportsSearch ? 'Поиск на сервере' : 'Локальный поиск только по загруженной странице'}
+            {supportsSearch ? 'По всему реестру' : 'По текущей странице'}
           </span>
         </div>
         <ErrorBanner error={error} onRetry={() => setVersion((v) => v + 1)} />{' '}
@@ -162,26 +167,32 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
               <DataTable
                 columns={resource.columns}
                 rows={visible}
-                onRow={
+                onRow={resource.detail ? (row) => go(`/${id}/${row.id}`) : undefined}
+                renderRecord={
                   resource.detail
-                    ? (row) => go(`/${id}/${row.id}`)
-                    : id === 'status-requests' && can('PROCUREMENT_MANAGER')
-                      ? (row) => {
-                          if (
-                            row.state === 'PENDING' &&
-                            canDecide(
-                              row.requestedById,
-                              current?.user.id,
-                              can('PROCUREMENT_MANAGER'),
-                            )
-                          )
-                            setReview(row);
-                        }
-                      : undefined
+                    ? (row, name) => (
+                        <AppLink go={go} to={`/${id}/${row.id}`} className="record-link">
+                          <span>{name}</span> <Icon name="arrow" size={14} />
+                        </AppLink>
+                      )
+                    : undefined
+                }
+                renderAction={
+                  id === 'status-requests' && can('PROCUREMENT_MANAGER')
+                    ? (row) =>
+                        row.state === 'PENDING' &&
+                        canDecide(row.requestedById, current?.user.id, true) ? (
+                          <SecondaryButton onClick={() => setReview(row)}>
+                            Рассмотреть
+                          </SecondaryButton>
+                        ) : null
+                    : undefined
                 }
                 emptyText={
-                  search
-                    ? 'По вашему запросу ничего не найдено'
+                  query
+                    ? supportsSearch
+                      ? 'По вашему запросу ничего не найдено.'
+                      : 'На этой странице совпадений нет.'
                     : 'Создайте первую запись или обновите страницу.'
                 }
               />
@@ -195,22 +206,6 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
           )
         )}
       </section>
-      {['ratings', 'assessments'].includes(id) && (
-        <div className="tab-row">
-          {[
-            { id: 'ratings', name: 'Рейтинги' },
-            { id: 'assessments', name: 'Экспертные оценки' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              className={`tab ${tab.id === id ? 'selected' : ''}`}
-              onClick={() => go(`/${tab.id}`)}
-            >
-              {tab.name}
-            </button>
-          ))}
-        </div>
-      )}
       {id === 'ratings' && (
         <p className="muted note">
           Предварительные рейтинги и записи с недостаточными данными не считаются опубликованными
@@ -223,26 +218,16 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
         </p>
       )}
       {review && reviewApprove === null && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setReview(null);
-          }}
-        >
-          <section className="modal" role="dialog" aria-modal="true" aria-label="Решение по заявке">
-            <h2>Рассмотрение заявки</h2>
-            <p className="muted">
-              Запрошенный статус: {label(review.toStatus)}. Основание:{' '}
-              {String(review.reason || '—')}
-            </p>
-            <div className="row wrap">
-              <SecondaryButton onClick={() => setReview(null)}>Отмена</SecondaryButton>
-              <SecondaryButton onClick={() => setReviewApprove(false)}>Отклонить</SecondaryButton>
-              <PrimaryButton onClick={() => setReviewApprove(true)}>Согласовать</PrimaryButton>
-            </div>
-          </section>
-        </div>
+        <Dialog title="Рассмотрение заявки" onClose={() => setReview(null)}>
+          <p className="muted">
+            Запрошенный статус: {label(review.toStatus)}. Основание: {String(review.reason || '—')}
+          </p>
+          <div className="row wrap">
+            <SecondaryButton onClick={() => setReview(null)}>Отмена</SecondaryButton>
+            <SecondaryButton onClick={() => setReviewApprove(false)}>Отклонить</SecondaryButton>
+            <PrimaryButton onClick={() => setReviewApprove(true)}>Согласовать</PrimaryButton>
+          </div>
+        </Dialog>
       )}
       {review && reviewApprove !== null && (
         <ConfirmForm
@@ -260,12 +245,6 @@ export function Registry({ id, go }: { id: string; go: (path: string) => void })
             setVersion((v) => v + 1);
           }}
         />
-      )}
-
-      {id === 'interactions' && (
-        <p className="muted note">
-          Все даты и статусы поступают с сервера; демонстрационные записи не используются.
-        </p>
       )}
     </>
   );

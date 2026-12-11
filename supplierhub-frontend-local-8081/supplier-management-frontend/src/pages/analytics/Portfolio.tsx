@@ -8,6 +8,7 @@ import {
   Icon,
   Pager,
   PrimaryButton,
+  SearchInput,
   SecondaryButton,
 } from '../../ui/Shared';
 import { useState } from 'react';
@@ -154,16 +155,11 @@ export function Portfolio({ go }: { go: Go }) {
           <section className="card analytics-filters" aria-label="Фильтры портфеля">
             <label>
               Поставщик
-              <span className="portfolio-search">
-                <Icon name="search" size={17} />
-                <input
-                  className="input"
-                  placeholder="Поиск по названию…"
-                  type="search"
-                  value={search}
-                  onChange={(e) => filters({ q: e.target.value })}
-                />
-              </span>
+              <SearchInput
+                placeholder="Поиск по названию…"
+                value={search}
+                onChange={(value) => filters({ q: value })}
+              />
             </label>
             <label>
               Статус сотрудничества
@@ -464,7 +460,11 @@ export function Portfolio({ go }: { go: Go }) {
                             <td>
                               <ResultBadges state={row.state} band={row.band} />
                               {row.ratingId && (
-                                <AppLink go={go} to={ratingUrl(row.ratingId)}>
+                                <AppLink
+                                  go={go}
+                                  to={ratingUrl(row.ratingId)}
+                                  appearance="secondary"
+                                >
                                   Результат
                                 </AppLink>
                               )}

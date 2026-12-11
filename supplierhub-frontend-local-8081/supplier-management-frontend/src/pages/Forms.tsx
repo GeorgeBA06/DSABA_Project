@@ -335,7 +335,7 @@ export function CreateForm({
     return <ErrorBanner error="Создание недоступно" />;
   return (
     <>
-      <button className="text-back" onClick={() => go(`/${id}`)}>
+      <button type="button" className="btn btn-secondary back-action" onClick={() => go(`/${id}`)}>
         ← Вернуться в реестр
       </button>
       <PageHeading title={editId ? 'Редактирование' : 'Новая запись'} subtitle={resource.title} />
@@ -387,7 +387,7 @@ export function CreateForm({
             )}
             {id === 'orders' && (
               <div className="order-lines">
-                <div className="row space-between">
+                <div className="row wrap space-between">
                   <h2>Товары в заказе</h2>
                   <SecondaryButton
                     onClick={() =>
@@ -402,12 +402,12 @@ export function CreateForm({
                 </div>
                 {items.map((item, index) => (
                   <div className="order-line" key={index}>
-                    <div className="row space-between">
+                    <div className="row wrap space-between">
                       <strong>Строка {index + 1}</strong>
                       {items.length > 1 && (
                         <button
                           type="button"
-                          className="text-danger"
+                          className="btn btn-danger"
                           onClick={() => setItems((prev) => prev.filter((_, i) => i !== index))}
                         >
                           Удалить

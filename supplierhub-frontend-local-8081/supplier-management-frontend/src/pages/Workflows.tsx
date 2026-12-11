@@ -197,7 +197,7 @@ export function ReceivingWorkflow({
   };
   return (
     <>
-      <button className="text-back" onClick={() => go(returnTo)}>
+      <button type="button" className="btn btn-secondary back-action" onClick={() => go(returnTo)}>
         ← К документу
       </button>
       <PageHeading

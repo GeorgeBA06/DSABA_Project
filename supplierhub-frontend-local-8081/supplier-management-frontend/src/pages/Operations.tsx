@@ -786,7 +786,7 @@ export function OperationPage({
   if (!operationTitles[kind]) return <ErrorBanner error="Операция не найдена." />;
   return (
     <>
-      <button className="text-back" onClick={() => go(origin)}>
+      <button type="button" className="btn btn-secondary back-action" onClick={() => go(origin)}>
         ← Назад
       </button>
       <PageHeading

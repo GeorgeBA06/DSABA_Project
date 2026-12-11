@@ -2,10 +2,6 @@
   color: var(--text);
   font-size: 14px;
 }
-.rating-result > .analytics-link {
-  display: inline-block;
-  margin-bottom: 13px;
-}
 .rating-result .page-heading {
   align-items: flex-start;
   flex-wrap: wrap;
@@ -31,33 +27,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-}
-.rating-result .rating-actions .analytics-link,
-.rating-result .rating-actions .btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 10px 15px;
-  border: 1px solid var(--line);
-  background: white;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.rating-result .rating-actions .analytics-link:hover {
-  background: #f5f8fc;
-}
-.rating-result .rating-primary-action > .analytics-link {
-  background: var(--blue);
-  color: white;
-  border-color: var(--blue);
-}
-.rating-result .rating-primary-action > .analytics-link:hover {
-  background: var(--blue-dark);
 }
 .rating-result .analytics-panel {
   padding: 22px;
@@ -190,18 +159,25 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.rating-result .rating-contribution-table .text-back {
+.rating-result .rating-contribution-table .rating-criterion-action {
   margin: 0;
-  padding: 0;
+  padding: 6px 9px;
+  min-height: 36px;
   display: inline-flex;
+  border: 1px solid var(--control-line);
+  border-radius: 7px;
+  background: white;
+  text-align: left;
+  white-space: normal;
   align-items: center;
   gap: 8px;
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
 }
-.rating-result .rating-contribution-table .text-back:hover {
+.rating-result .rating-contribution-table .rating-criterion-action:hover {
   color: var(--blue);
+  background: var(--control-hover);
 }
 .rating-result .rating-criterion-key {
   display: inline-block;
@@ -326,10 +302,6 @@
   .rating-result .rating-actions {
     width: 100%;
   }
-  .rating-result .rating-actions > *,
-  .rating-result .rating-primary-action > a {
-    width: 100%;
-  }
   .rating-result .rating-contribution-table {
     min-width: 500px;
   }
@@ -337,20 +309,6 @@
     gap: 6px;
   }
 }
-@media (max-width: 380px) {
-  .app-main:has(.rating-result) .topbar-location {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .app-main:has(.rating-result) .topbar-right {
-    gap: 5px;
-  }
-  .app-main:has(.rating-result) .topbar-right .btn-secondary {
-    padding-inline: 8px;
-    font-size: 12px;
-  }
-}
-
 .rating-result .rating-evidence-table thead th {
   white-space: normal;
   line-height: 1.5;
